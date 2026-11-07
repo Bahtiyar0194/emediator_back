@@ -361,6 +361,21 @@ class AgreementController extends Controller
 
         if ($request->step === 1) {
 
+            $mediationContractIncludes = false; // Флаг для проверки одной из сторон на медиативный договор
+
+            foreach ($request['agreement_parties'] as $index => $party) {
+                if (isset($party['data']['contract']['includes']) && $party['data']['contract']['includes'] === true) {
+                        $mediationContractIncludes = true;
+                        break;
+                }
+            }
+
+            if($mediationContractIncludes === false){
+                $rules = array_merge($rules, [
+                    "contract.includes" => 'required',
+                ]);
+            }
+
             foreach ($request['agreement_parties'] as $index => $party) {
                 $rules = array_merge($rules, [
                     "agreement_parties.$index.data.is_legal" => 'required|boolean',
@@ -633,6 +648,29 @@ class AgreementController extends Controller
 
             $agreement_id = isset($edit_agreement) ? $edit_agreement->agreement_id : $new_agreement->agreement_id;
 
+            if(isset($edit_agreement)){
+                MediationContract::where('agreement_id', $edit_agreement->agreement_id)
+                ->get()
+                ->each(function ($contract) {
+                    foreach (['original', 'signed'] as $type) {
+                        $path = storage_path("app/public/agreements/contracts/{$type}/{$contract->uuid}.pdf");
+
+                        if (File::exists($path)) {
+                            File::delete($path);
+                        }
+                    }
+                });
+
+                MediationContract::where('agreement_id', $edit_agreement->agreement_id)->delete();
+            }
+
+            $new_mediation_contract = new MediationContract();
+            $new_mediation_contract->uuid = str_replace('-', '', (string) Str::uuid());
+            $new_mediation_contract->data = Crypt::encryptString(json_encode($data['contract_data']));
+            $new_mediation_contract->agreement_id = $agreement_id;
+            $new_mediation_contract->status_type_id = 11;
+            $new_mediation_contract->save();
+
             foreach ($data['agreement_parties'] as $key => $party) {
                 if(isset($party['data']['attorney']) && $party['data']['attorney']['includes'] === true){
                     $find_representative_iin = User::where('iin', '=', $party['data']['attorney']['person']['iin'])
@@ -702,88 +740,54 @@ class AgreementController extends Controller
                     $find_iin->save();
                 }
 
-                $new_party = new AgreementParty();
-                $new_party->user_id = isset($find_iin) ? $find_iin->user_id : $new_user->user_id;
+                $new_agreement_party = new AgreementParty();
+                $new_agreement_party->user_id = isset($find_iin) ? $find_iin->user_id : $new_user->user_id;
 
                 if(isset($party['data']['attorney']) && $party['data']['attorney']['includes'] === true){
-                    $new_party->representative_id = isset($find_representative_iin) ? $find_representative_iin->user_id : $new_representative_user->user_id;
-                    $new_party->attorney_data = Crypt::encryptString(json_encode($party['data']['attorney']));
+                    $new_agreement_party->representative_id = isset($find_representative_iin) ? $find_representative_iin->user_id : $new_representative_user->user_id;
+                    $new_agreement_party->attorney_data = Crypt::encryptString(json_encode($party['data']['attorney']));
                 }
         
-                $new_party->agreement_id = $agreement_id;
-                $new_party->save();
+                $new_agreement_party->agreement_id = $agreement_id;
+                $new_agreement_party->save();
 
-                if($key === 0){
-                    $firstPartyUserId = $new_party->user_id;
+                if($party['data']['contract']['includes'] === true){
+                    $new_mediation_contract_party = new MediationContractParty();
+                    $new_mediation_contract_party->user_id = $new_agreement_party->user_id;
 
-                    if(isset($new_party->representative_id)){
-                        $repsentativeUserId = $new_party->representative_id;
+                    if(isset($new_agreement_party->representative_id)){
+                        $new_mediation_contract_party->representative_id = $new_agreement_party->representative_id;
                     }
 
-                    if(isset($new_party->attorney_data)){
-                        $attorneyData = $new_party->attorney_data;
+                    if(isset($new_agreement_party->attorney_data)){
+                        $new_mediation_contract_party->attorney_data = $new_agreement_party->attorney_data;
                     }
+
+                    $new_mediation_contract_party->mediation_contract_id = $new_mediation_contract->mediation_contract_id;
+                    $new_mediation_contract_party->is_mediator = 0;
+                    $new_mediation_contract_party->save();
                 }
             }
 
+            //Сторона медиатора для соглашения
             $new_party = new AgreementParty();
             $new_party->user_id = $data['mediator_id'];
             $new_party->agreement_id = $agreement_id;
             $new_party->is_mediator = 1;
             $new_party->save();
 
+            //Сторона медиатора для договора
+            $new_party = new MediationContractParty();
+            $new_party->user_id = $data['mediator_id'];
+            $new_party->mediation_contract_id = $new_mediation_contract->mediation_contract_id;
+            $new_party->is_mediator = 1;
+            $new_party->save();
+
             $this->agreementService->create_agreement_file($uuid, $language->lang_id, false);
             $this->agreementService->create_agreement_file($uuid, $language->lang_id, true);
 
-            if(isset($firstPartyUserId)){
-
-                if(isset($edit_agreement)){
-                    MediationContract::where('agreement_id', $edit_agreement->agreement_id)
-                        ->get()
-                        ->each(function ($contract) {
-                            foreach (['original', 'signed'] as $type) {
-                                $path = storage_path("app/public/agreements/contracts/{$type}/{$contract->uuid}.pdf");
-
-                                if (File::exists($path)) {
-                                    File::delete($path);
-                                }
-                            }
-                        });
-
-                    MediationContract::where('agreement_id', $edit_agreement->agreement_id)->delete();
-                }
-
-                $new_mediation_contract = new MediationContract();
-                $new_mediation_contract->uuid = str_replace('-', '', (string) Str::uuid());
-                $new_mediation_contract->data = Crypt::encryptString(json_encode($data['contract_data']));
-                $new_mediation_contract->agreement_id = $agreement_id;
-                $new_mediation_contract->status_type_id = 11;
-                $new_mediation_contract->save();
-
-                $new_party = new MediationContractParty();
-                $new_party->user_id = $firstPartyUserId;
-                
-                if(isset($repsentativeUserId)){
-                    $new_party->representative_id = $repsentativeUserId;
-                }
-
-                if(isset($attorneyData)){
-                    $new_party->attorney_data = $attorneyData;
-                }
-
-                $new_party->mediation_contract_id = $new_mediation_contract->mediation_contract_id;
-                $new_party->is_mediator = 0;
-                $new_party->save();
-
-                $new_party = new MediationContractParty();
-                $new_party->user_id = $data['mediator_id'];
-                $new_party->mediation_contract_id = $new_mediation_contract->mediation_contract_id;
-                $new_party->is_mediator = 1;
-                $new_party->save();
-
-                $this->agreementService->create_mediation_contract_file($agreement_id, $language->lang_id, false);
-                $this->agreementService->create_mediation_contract_file($agreement_id, $language->lang_id, true);
-            }
+            $this->agreementService->create_mediation_contract_file($agreement_id, $language->lang_id, false);
+            $this->agreementService->create_mediation_contract_file($agreement_id, $language->lang_id, true);
 
             return response()->json([
                 'status' => 'success',

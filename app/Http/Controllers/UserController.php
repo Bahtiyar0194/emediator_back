@@ -102,8 +102,6 @@ class UserController extends Controller
                 'users.first_name',
                 'users.last_name',
                 'users.iin',
-                'users.email',
-                'users.phone',
                 'users.avatar',
                 'users.data',
                 'users.created_at',
@@ -171,6 +169,8 @@ class UserController extends Controller
 
                 $user->email = $user_data->email ?? '';
                 $user->phone = $user_data->phone ?? '';
+
+                $user->data = null;
             }
             
             return $user;
