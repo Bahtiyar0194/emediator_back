@@ -97,14 +97,21 @@ class AgreementController extends Controller
         ->orderBy('banks_lang.bank_name', 'asc')
         ->get();
 
-        $mediators = Mediator::leftJoin('users', 'mediators.user_id', '=', 'users.user_id')
+        // Активные медиаторы для выбора в форме: карточка показывает объединение и сертификат
+        $mediators = $this->activeMediators()
         ->select(
             'users.first_name',
             'users.last_name',
             'users.given_name',
             'users.user_id',
-            'mediators.association_name_full'
+            'users.avatar',
+            'mediators.association_name_short',
+            'mediators.association_name_full',
+            'mediators.cert_num',
+            'mediators.cert_date'
         )
+        ->orderBy('users.last_name')
+        ->orderBy('users.first_name')
         ->get();
 
         // Типовые пункты соглашения на всех языках: язык соглашения выбирается в форме
@@ -684,7 +691,7 @@ class AgreementController extends Controller
         elseif($request->step === 2){
 
             $rules = [
-                'mediator_id' => 'required|numeric',
+                'mediator_id' => $this->mediatorRules($signed_contract),
                 'step' => 'required|numeric',
             ];
 
@@ -730,6 +737,8 @@ class AgreementController extends Controller
         else{
             // Договор проверяем повторно: финальный запрос — единственный, который сохраняет данные
             $rules = array_merge($signed_contract ? [] : $this->contractRules(), [
+                // Медиатор проверяется и здесь: финальный запрос — единственный, который сохраняет данные
+                'mediator_id' => $this->mediatorRules($signed_contract),
                 'agreement_type_id' => 'required|numeric',
                 'agreement_lang' => 'nullable|in:' . implode(',', array_keys(\App\Services\AgreementService::DOCUMENT_LANG_IDS)),
                 'custom_template.name' => "nullable|required_if:custom_template.save,true",
@@ -1135,6 +1144,36 @@ class AgreementController extends Controller
         ->value('user_id');
 
         return $contract;
+    }
+
+    // Медиаторы, которых можно выбрать: активная запись медиатора и активный пользователь
+    private function activeMediators()
+    {
+        return Mediator::join('users', 'mediators.user_id', '=', 'users.user_id')
+        ->where('mediators.status_type_id', 1)
+        ->where('users.status_type_id', 1);
+    }
+
+    /**
+     * Правила для mediator_id: выбран активный медиатор из реестра.
+     * Если договор уже подписан, медиатор в нём зафиксирован (совпадение проверяется
+     * в начале save()) — его допускаем, даже если с тех пор он заблокирован.
+     */
+    private function mediatorRules($signed_contract)
+    {
+        return [
+            'required',
+            'integer',
+            function ($attribute, $value, $fail) use ($signed_contract) {
+                if ($signed_contract && (int) $value === (int) $signed_contract->mediator_id) {
+                    return;
+                }
+
+                if (!$this->activeMediators()->where('mediators.user_id', $value)->exists()) {
+                    $fail(__('agreement.mediator_unavailable'));
+                }
+            },
+        ];
     }
 
     // Шаблон соглашения текущего пользователя (чужие шаблоны не находятся)

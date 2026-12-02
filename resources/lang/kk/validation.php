@@ -287,6 +287,7 @@ return [
         'contract_points' => 'Шарттың мәтіні',
         'contract_lang' => 'Шарттың тілі',
         'agreement_lang' => 'Келісімнің тілі',
+        'mediator_id' => 'Медиатор',
 
         'contract_template' => [
             'name' => 'Шарт үлгісінің атауы',
