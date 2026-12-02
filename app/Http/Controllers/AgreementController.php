@@ -1189,12 +1189,56 @@ class AgreementController extends Controller
     private function contractRules()
     {
         return [
-            'contract_data.prepayment' => 'required|string',
-            'contract_data.award' => 'required|string',
-            'contract_points' => 'required|array|min:1',
+            'contract_data.prepayment' => ['required', 'string', 'regex:/^\d{1,12}$/'],
+            'contract_data.award' => ['required', 'string', 'regex:/^\d{1,12}$/'],
+            'contract_points' => [
+                'required',
+                'array',
+                'min:1',
+                // Пустой пункт дал бы в PDF строку с одним номером
+                function ($attribute, $value, $fail) {
+                    $empty = $this->findEmptyPoint($value);
+
+                    if ($empty !== null) {
+                        $fail(__('agreement.contract_point_empty', ['num' => $empty]));
+                    }
+                },
+            ],
             'contract_lang' => 'nullable|in:' . implode(',', array_keys(\App\Services\AgreementService::DOCUMENT_LANG_IDS)),
             'contract_template.name' => 'nullable|required_if:contract_template.save,true|string|max:255',
         ];
+    }
+
+    /**
+     * Номер первого пустого пункта («2.1») в дереве пунктов или null.
+     * Пустой — без текста после удаления разметки (таблица или картинка текстом считаются).
+     */
+    private function findEmptyPoint($points, $prefix = '')
+    {
+        if (!is_array($points)) {
+            return null;
+        }
+
+        foreach (array_values($points) as $index => $point) {
+            $num = $prefix . ($index + 1);
+            $content = is_array($point) ? (string) ($point['content'] ?? '') : '';
+
+            $hasEmbed = preg_match('/<(table|img)\b/i', $content) === 1;
+            $text = html_entity_decode(strip_tags($content), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+            $text = trim(str_replace("\u{00A0}", ' ', $text));
+
+            if (!$hasEmbed && $text === '') {
+                return $num;
+            }
+
+            $nested = $this->findEmptyPoint($point['children'] ?? [], $num . '.');
+
+            if ($nested !== null) {
+                return $nested;
+            }
+        }
+
+        return null;
     }
 
     /**
