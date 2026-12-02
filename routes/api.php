@@ -69,6 +69,8 @@ Route::group([
             Route::get('/get_attributes', [AgreementController::class, 'get_attributes']);
             Route::get('/get_my_templates', [AgreementController::class, 'get_my_templates']);
             Route::get('/get_my_contract_templates', [AgreementController::class, 'get_my_contract_templates']);
+            Route::post('/contract_templates/{template_id}/rename', [AgreementController::class, 'rename_contract_template']);
+            Route::post('/contract_templates/{template_id}/delete', [AgreementController::class, 'delete_contract_template']);
             Route::post('/get', [AgreementController::class, 'get_agreements']);
             Route::post('/save', [AgreementController::class, 'save']);
             Route::post('/sign/{uuid}', [AgreementController::class, 'sign']);

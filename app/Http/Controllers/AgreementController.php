@@ -1241,9 +1241,62 @@ class AgreementController extends Controller
         return null;
     }
 
+    // Шаблон договора текущего пользователя, не удалённый (чужие и удалённые не находятся)
+    private function findOwnContractTemplate($template_id)
+    {
+        return CustomMediationContractTemplate::where('template_id', $template_id)
+        ->where('user_id', auth()->user()->user_id)
+        ->where('status_type_id', 1)
+        ->first();
+    }
+
+    // Переименование шаблона договора
+    public function rename_contract_template(Request $request)
+    {
+        $template = $this->findOwnContractTemplate($request->template_id);
+
+        if (!$template) {
+            return response()->json(['message' => __('agreement.contract_template_not_found')], 404);
+        }
+
+        $validator = Validator::make($request->all(), [
+            'name' => 'required|string|max:255',
+        ], [], [
+            'name' => __('validation.attributes.contract_template.name'),
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json($validator->errors(), 422);
+        }
+
+        $template->template_name = mb_ucwords(strip_tags($request->name));
+        $template->save();
+
+        return response()->json([
+            'template_id' => $template->template_id,
+            'template_name' => $template->template_name,
+        ], 200);
+    }
+
+    // Удаление шаблона договора: скрываем из списка (договоры, созданные по нему, не меняются)
+    public function delete_contract_template(Request $request)
+    {
+        $template = $this->findOwnContractTemplate($request->template_id);
+
+        if (!$template) {
+            return response()->json(['message' => __('agreement.contract_template_not_found')], 404);
+        }
+
+        $template->status_type_id = 2;
+        $template->save();
+
+        return response()->json(['status' => 'success'], 200);
+    }
+
     /**
      * Сохраняет пункты договора как шаблон пользователя, если он об этом попросил.
      * Язык шаблона — язык договора на момент сохранения.
+     * as_new = true — сохранить как новый шаблон, даже если договор основан на существующем.
      * Возвращает id шаблона, на котором основан договор (или null).
      */
     private function saveContractTemplate($contract_template, $contract_points, $contract_lang = 'ru')
@@ -1251,21 +1304,16 @@ class AgreementController extends Controller
         $user_id = auth()->user()->user_id;
         $template_id = $contract_template['id'] ?? null;
         $save = ($contract_template['save'] ?? false) === true;
+        $as_new = ($contract_template['as_new'] ?? false) === true;
 
-        $template = null;
-
-        if ($template_id) {
-            // Только свои шаблоны
-            $template = CustomMediationContractTemplate::where('template_id', $template_id)
-            ->where('user_id', $user_id)
-            ->first();
-        }
+        // Только свои и не удалённые шаблоны
+        $template = $template_id ? $this->findOwnContractTemplate($template_id) : null;
 
         if (!$save) {
             return $template ? $template->template_id : null;
         }
 
-        if (!$template) {
+        if ($as_new || !$template) {
             $template = new CustomMediationContractTemplate();
             $template->user_id = $user_id;
         }
