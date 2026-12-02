@@ -16,6 +16,7 @@ use App\Models\AgreementParty;
 use App\Models\AgreementTypicalPoint;
 use App\Models\Mediator;
 use App\Models\CustomAgreementTemplate;
+use App\Models\CustomMediationContractTemplate;
 
 use App\Models\MediationContract;
 use App\Models\MediationContractParty;
@@ -110,10 +111,24 @@ class AgreementController extends Controller
         ->orderBy('sort_num', 'asc')
         ->get();
 
+        // Статусы документов (соглашений и договоров) для фильтра на дашборде
+        $document_statuses = DB::table('types_of_status')
+        ->leftJoin('types_of_status_lang', 'types_of_status.status_type_id', '=', 'types_of_status_lang.status_type_id')
+        ->select(
+            'types_of_status.status_type_id',
+            'types_of_status_lang.status_type_name'
+        )
+        ->whereIn('types_of_status.status_type_id', [11, 12, 13])
+        ->where('types_of_status_lang.lang_id', '=', $language->lang_id)
+        ->orderBy('types_of_status.status_type_id', 'asc')
+        ->get();
+
         $locations = $this->locationService->get_locations($language);
         $agreement_types = $this->agreementService->get_agreement_types($language);
 
         $attributes = new \stdClass();
+        $attributes->document_statuses = $document_statuses;
+        $attributes->contract_typical_points = $this->agreementService->get_contract_typical_points($language->lang_id);
 
         $attributes->locations = $locations;
         $attributes->agreement_types = $agreement_types;
@@ -144,65 +159,99 @@ class AgreementController extends Controller
         return response()->json($templates, 200);
     }
 
+    public function get_my_contract_templates(Request $request){
+        $auth_user = auth()->user();
+
+        $templates = CustomMediationContractTemplate::where('user_id', $auth_user->user_id)
+        ->where('status_type_id', 1)
+        ->orderBy('template_name', 'asc')
+        ->get();
+
+        foreach ($templates as $template) {
+            if(isset($template->data)){
+                $template->data = json_decode(Crypt::decryptString($template->data));
+            }
+        }
+
+        return response()->json($templates, 200);
+    }
+
     public function get_agreements(Request $request) {
         $language = Language::where('lang_tag', '=', $request->header('Accept-Language'))->first();
         $auth_user = auth()->user();
 
         $per_page = $request->input('per_page', 10);
         $sortKey = $request->input('sort_key', 'agreements.created_at');
-        $sortDirection = $request->input('sort_direction', 'asc');
+        $sortDirection = strtolower($request->input('sort_direction', 'desc')) === 'asc' ? 'asc' : 'desc';
+
+        // Разрешаем сортировку только по известным колонкам
+        $allowedSortKeys = [
+            'types_of_agreements_lang.agreement_type_name',
+            'initiator.last_name',
+            'contract_status_lang.status_type_name',
+            'agreement_status_lang.status_type_name',
+            'agreements.created_at',
+        ];
+
+        if (!in_array($sortKey, $allowedSortKeys, true)) {
+            $sortKey = 'agreements.created_at';
+        }
 
         // Начинаем запрос без leftJoin('agreement_parties')
         $agreements = Agreement::query()
-            ->leftJoin('types_of_agreements', 'agreements.agreement_type_id', '=', 'types_of_agreements.agreement_type_id')
-            ->leftJoin('types_of_agreements_lang', 'types_of_agreements.agreement_type_id', '=', 'types_of_agreements_lang.agreement_type_id')
-            ->leftJoin('users as initiator', 'agreements.initiator_id', '=', 'initiator.user_id')
+        ->leftJoin('types_of_agreements', 'agreements.agreement_type_id', '=', 'types_of_agreements.agreement_type_id')
+        ->leftJoin('types_of_agreements_lang', 'types_of_agreements.agreement_type_id', '=', 'types_of_agreements_lang.agreement_type_id')
+        ->leftJoin('users as initiator', 'agreements.initiator_id', '=', 'initiator.user_id')
 
-            ->leftJoin('types_of_status as agreement_status', 'agreements.status_type_id', '=', 'agreement_status.status_type_id')
-            ->leftJoin('types_of_status_lang as agreement_status_lang', function ($join) use ($language) {
-                $join->on('agreement_status.status_type_id', '=', 'agreement_status_lang.status_type_id')
-                    ->where('agreement_status_lang.lang_id', $language->lang_id);
-            })
+        ->leftJoin('types_of_status as agreement_status', 'agreements.status_type_id', '=', 'agreement_status.status_type_id')
+        ->leftJoin('types_of_status_lang as agreement_status_lang', function ($join) use ($language) {
+            $join->on('agreement_status.status_type_id', '=', 'agreement_status_lang.status_type_id')
+            ->where('agreement_status_lang.lang_id', $language->lang_id);
+        })
 
-            ->leftJoin('mediation_contracts', 'agreements.agreement_id', '=', 'mediation_contracts.agreement_id')
+        ->leftJoin('mediation_contracts', 'agreements.agreement_id', '=', 'mediation_contracts.agreement_id')
 
-            ->leftJoin('types_of_status as contract_status', 'mediation_contracts.status_type_id', '=', 'contract_status.status_type_id')
-            ->leftJoin('types_of_status_lang as contract_status_lang', function ($join) use ($language) {
-                $join->on('contract_status.status_type_id', '=', 'contract_status_lang.status_type_id')
-                    ->where('contract_status_lang.lang_id', $language->lang_id);
-            })
+        ->leftJoin('types_of_status as contract_status', 'mediation_contracts.status_type_id', '=', 'contract_status.status_type_id')
+        ->leftJoin('types_of_status_lang as contract_status_lang', function ($join) use ($language) {
+            $join->on('contract_status.status_type_id', '=', 'contract_status_lang.status_type_id')
+            ->where('contract_status_lang.lang_id', $language->lang_id);
+        })
 
-            ->leftJoin('custom_agreement_templates', 'agreements.custom_template_id', '=', 'custom_agreement_templates.template_id')
+        ->leftJoin('custom_agreement_templates', 'agreements.custom_template_id', '=', 'custom_agreement_templates.template_id')
 
-            ->select(
-                'agreements.uuid',
-                'agreements.custom_template_id',
-                'initiator.first_name as initiator_first_name',
-                'initiator.last_name as initiator_last_name',
-                'types_of_agreements_lang.agreement_type_name',
-                'agreements.created_at',
-                'custom_agreement_templates.template_name',
+        ->select(
+            'agreements.uuid',
+            'agreements.custom_template_id',
+            'initiator.first_name as initiator_first_name',
+            'initiator.last_name as initiator_last_name',
+            'types_of_agreements_lang.agreement_type_name',
+            'agreements.created_at',
+            'custom_agreement_templates.template_name',
 
-                'agreements.status_type_id as agreement_status_id',
-                'agreement_status.color as agreement_status_color',
-                'agreement_status_lang.status_type_name as agreement_status_name',
+            'agreements.status_type_id as agreement_status_id',
+            'agreement_status.color as agreement_status_color',
+            'agreement_status_lang.status_type_name as agreement_status_name',
 
-                'mediation_contracts.status_type_id as contract_status_id',
-                'contract_status.color as contract_status_color',
-                'contract_status_lang.status_type_name as contract_status_name'
-            );
+            'mediation_contracts.status_type_id as contract_status_id',
+            'contract_status.color as contract_status_color',
+            'contract_status_lang.status_type_name as contract_status_name'
+        );
 
-        // ✅ Заменяем leftJoin сторон на гдеExists / whereHas
         if (!$request->has('show_all_agreements')) {
-            $agreements->whereExists(function ($query) use ($auth_user) {
-                $query->select(DB::raw(1))
-                    ->from('agreement_parties')
-                    ->whereColumn('agreement_parties.agreement_id', 'agreements.agreement_id')
-                    ->where(function ($q) use ($auth_user) {
-                        $q->where('agreement_parties.user_id', $auth_user->user_id)
-                        ->orWhere('agreement_parties.representative_id', $auth_user->user_id);
-                    });
-            });
+            $this->scopeMyAgreements($agreements, $auth_user->user_id);
+        }
+
+        // Быстрые фильтры из блока «Требует действия»
+        switch ($request->input('action_filter')) {
+            case 'awaiting_my_signature':
+                $this->scopeAwaitingMySignature($agreements, $auth_user->user_id);
+                break;
+            case 'awaiting_others':
+                $this->scopeAwaitingOthers($agreements, $auth_user->user_id);
+                break;
+            case 'completed':
+                $this->scopeCompleted($agreements);
+                break;
         }
 
         $agreements->where('types_of_agreements_lang.lang_id', $language->lang_id)
@@ -220,7 +269,153 @@ class AgreementController extends Controller
             $agreements->where('agreements.created_at', '<=', $created_at_to . ' 23:59:59');
         }
 
-        return response()->json($agreements->paginate($per_page)->onEachSide(1), 200);
+        // Фильтрация по статусам
+        if ($request->filled('agreement_status_id')) {
+            $agreements->where('agreements.status_type_id', (int) $request->agreement_status_id);
+        }
+
+        if ($request->filled('contract_status_id')) {
+            $agreements->where('mediation_contracts.status_type_id', (int) $request->contract_status_id);
+        }
+
+        // Поиск по ФИО / ИИН сторон, названию типа соглашения или шаблона
+        $search = trim((string) $request->input('search', ''));
+
+        if ($search !== '') {
+            $like = '%' . str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $search) . '%';
+
+            $agreements->where(function ($query) use ($like) {
+                $query->where('types_of_agreements_lang.agreement_type_name', 'like', $like)
+                ->orWhere('custom_agreement_templates.template_name', 'like', $like)
+                ->orWhereExists(function ($subQuery) use ($like) {
+                    $subQuery->select(DB::raw(1))
+                    ->from('agreement_parties')
+                    ->join('users as party_user', 'agreement_parties.user_id', '=', 'party_user.user_id')
+                    ->whereColumn('agreement_parties.agreement_id', 'agreements.agreement_id')
+                    ->where(function ($userQuery) use ($like) {
+                        $userQuery->where('party_user.iin', 'like', $like)
+                        ->orWhere('party_user.last_name', 'like', $like)
+                        ->orWhere('party_user.first_name', 'like', $like)
+                        ->orWhere('party_user.given_name', 'like', $like)
+                        ->orWhereRaw("CONCAT_WS(' ', party_user.last_name, party_user.first_name, party_user.given_name) LIKE ?", [$like]);
+                    });
+                });
+            });
+        }
+
+        $paginator = $agreements->paginate($per_page)->onEachSide(1);
+
+        return response()->json(array_merge($paginator->toArray(), [
+            'summary' => $this->get_agreements_summary($auth_user->user_id),
+        ]), 200);
+    }
+
+    /**
+     * Счётчики для блока «Требует действия» на дашборде.
+     * Считаются всегда по соглашениям текущего пользователя, без учёта фильтров.
+     */
+    private function get_agreements_summary($userId)
+    {
+        $base = Agreement::query();
+        $this->scopeMyAgreements($base, $userId);
+
+        $awaitingMine = clone $base;
+        $awaitingOthers = clone $base;
+        $completed = clone $base;
+
+        return [
+            'awaiting_my_signature' => $this->scopeAwaitingMySignature($awaitingMine, $userId)->count(),
+            'awaiting_others' => $this->scopeAwaitingOthers($awaitingOthers, $userId)->count(),
+            'completed' => $this->scopeCompleted($completed)->count(),
+        ];
+    }
+
+    // Пользователь — инициатор, сторона или представитель стороны
+    private function scopeMyAgreements($query, $userId)
+    {
+        return $query->where(function ($q) use ($userId) {
+            $q->where('agreements.initiator_id', $userId)
+            ->orWhereExists(function ($subQuery) use ($userId) {
+                $subQuery->select(DB::raw(1))
+                ->from('agreement_parties')
+                ->whereColumn('agreement_parties.agreement_id', 'agreements.agreement_id')
+                ->where(function ($partyQuery) use ($userId) {
+                    $partyQuery->where('agreement_parties.user_id', $userId)
+                    ->orWhere('agreement_parties.representative_id', $userId);
+                });
+            });
+        });
+    }
+
+    // Есть неподписанная пользователем сторона в соглашении
+    private function unsignedByMeInAgreement($userId)
+    {
+        return function ($subQuery) use ($userId) {
+            $subQuery->select(DB::raw(1))
+            ->from('agreement_parties as my_ap')
+            ->whereColumn('my_ap.agreement_id', 'agreements.agreement_id')
+            ->whereNull('my_ap.sigex_sign_id')
+            ->where(function ($q) use ($userId) {
+                $q->where('my_ap.user_id', $userId)
+                ->orWhere('my_ap.representative_id', $userId);
+            });
+        };
+    }
+
+    // Есть неподписанная пользователем сторона в договоре
+    private function unsignedByMeInContract($userId)
+    {
+        return function ($subQuery) use ($userId) {
+            $subQuery->select(DB::raw(1))
+            ->from('mediation_contract_parties as my_mcp')
+            ->join('mediation_contracts as my_mc', 'my_mcp.mediation_contract_id', '=', 'my_mc.mediation_contract_id')
+            ->whereColumn('my_mc.agreement_id', 'agreements.agreement_id')
+            ->whereNull('my_mcp.sigex_sign_id')
+            ->where(function ($q) use ($userId) {
+                $q->where('my_mcp.user_id', $userId)
+                ->orWhere('my_mcp.representative_id', $userId);
+            });
+        };
+    }
+
+    // Договор существует и ещё не подписан полностью
+    private function contractNotCompleted()
+    {
+        return function ($subQuery) {
+            $subQuery->select(DB::raw(1))
+            ->from('mediation_contracts as st_mc')
+            ->whereColumn('st_mc.agreement_id', 'agreements.agreement_id')
+            ->where('st_mc.status_type_id', '<>', 13);
+        };
+    }
+
+    // Пользователю нужно подписать соглашение или договор
+    private function scopeAwaitingMySignature($query, $userId)
+    {
+        return $query->where(function ($q) use ($userId) {
+            $q->whereExists($this->unsignedByMeInAgreement($userId))
+            ->orWhereExists($this->unsignedByMeInContract($userId));
+        });
+    }
+
+    // Пользователь всё подписал, но документы ещё не подписаны другими сторонами
+    private function scopeAwaitingOthers($query, $userId)
+    {
+        return $query
+        ->whereNotExists($this->unsignedByMeInAgreement($userId))
+        ->whereNotExists($this->unsignedByMeInContract($userId))
+        ->where(function ($q) {
+            $q->where('agreements.status_type_id', '<>', 13)
+            ->orWhereExists($this->contractNotCompleted());
+        });
+    }
+
+    // Соглашение и договор полностью подписаны всеми сторонами
+    private function scopeCompleted($query)
+    {
+        return $query
+        ->where('agreements.status_type_id', 13)
+        ->whereNotExists($this->contractNotCompleted());
     }
 
     public function get_agreement(Request $request){
@@ -316,13 +511,17 @@ class AgreementController extends Controller
             'mediation_contract_parties.sigex_sign_id',
             'mediation_contract_parties.sigex_sign',
             'mediation_contract_parties.signed_at',
-            'mediation_contract_parties.attorney_data'
+            'mediation_contract_parties.attorney_data',
+            'mediation_contract_parties.party_snapshot'
         )
         ->where('mediation_contract_parties.mediation_contract_id', $contract->mediation_contract_id)
         ->orderBy('mediation_contract_parties.id', 'asc')
         ->get();
 
         foreach ($contract_parties as $key => $party) {
+            // Данные стороны — на момент создания договора
+            $this->agreementService->apply_contract_party_snapshot($party);
+
             if(isset($party->data)){
                 $party->data = json_decode(Crypt::decryptString($party->data));
 
@@ -337,10 +536,7 @@ class AgreementController extends Controller
             }
 
             if($party->is_mediator === 1){
-                $mediator = Mediator::where('user_id', $party->user_id)
-                ->first();
-
-                $party->mediator = $mediator;
+                $party->mediator = $this->agreementService->contract_party_mediator($party);
             }
         }
 
@@ -357,6 +553,41 @@ class AgreementController extends Controller
 
         app()->setLocale($request->lang);
 
+        // Редактировать соглашение может только его инициатор.
+        // Проверяем на любом шаге, до валидации и до любых изменений в базе.
+        if (isset($request->uuid)) {
+            $editable_agreement = Agreement::where('uuid', $request->uuid)->firstOrFail();
+
+            if ((int) $editable_agreement->initiator_id !== (int) auth()->user()->user_id) {
+                return response()->json([
+                    'message' => __('agreement.edit_forbidden')
+                ], 403);
+            }
+
+            // Полностью подписанное соглашение не редактируется:
+            // сохранение сбросило бы подписи всех сторон
+            if ((int) $editable_agreement->status_type_id === 13) {
+                return response()->json([
+                    'message' => __('agreement.edit_forbidden_signed')
+                ], 403);
+            }
+        }
+
+        // Договор, который подписала хотя бы одна сторона, при редактировании соглашения
+        // сохраняется как есть: не пересоздаётся, его текст, суммы и стороны не меняются.
+        $signed_contract = isset($editable_agreement)
+            ? $this->findSignedContract($editable_agreement->agreement_id)
+            : null;
+
+        // Медиатор соглашения должен совпадать с медиатором подписанного договора
+        if ($signed_contract && in_array($request->step, [2, 4], true) && $request->filled('mediator_id')) {
+            if ((int) $request->mediator_id !== (int) $signed_contract->mediator_id) {
+                return response()->json([
+                    'mediator_id' => [__('agreement.mediator_locked')]
+                ], 422);
+            }
+        }
+
         $rules = [];
 
         if ($request->step === 1) {
@@ -370,7 +601,8 @@ class AgreementController extends Controller
                 }
             }
 
-            if($mediationContractIncludes === false){
+            // У подписанного договора состав сторон зафиксирован — флаги участия не важны
+            if($mediationContractIncludes === false && !$signed_contract){
                 $rules = array_merge($rules, [
                     "contract.includes" => 'required',
                 ]);
@@ -441,12 +673,11 @@ class AgreementController extends Controller
                 'step' => $request->step
             ], 200);
         }
+        // Шаг 2 — выбор медиатора
         elseif($request->step === 2){
 
             $rules = [
                 'mediator_id' => 'required|numeric',
-                'contract_data.prepayment' => 'required|string',
-                'contract_data.award' => 'required|string',
                 'step' => 'required|numeric',
             ];
 
@@ -461,12 +692,31 @@ class AgreementController extends Controller
                 'preview' => $this->agreementService->create_agreement_preview($request->agreement_parties, $request->mediator_id)
             ], 200);
         }
+        // Шаг 3 — формирование договора медиации
+        elseif($request->step === 3){
+
+            // Подписанный договор не редактируется — проверять в нём нечего
+            $validator = Validator::make($request->all(), array_merge(
+                $signed_contract ? [] : $this->contractRules(),
+                ['step' => 'required|numeric']
+            ));
+
+            if ($validator->fails()) {
+                return response()->json($validator->errors(), 422);
+            }
+
+            return response()->json([
+                'step' => $request->step
+            ], 200);
+        }
+        // Шаг 4 — формирование соглашения и сохранение обоих документов
         else{
-            $rules = [
+            // Договор проверяем повторно: финальный запрос — единственный, который сохраняет данные
+            $rules = array_merge($signed_contract ? [] : $this->contractRules(), [
                 'agreement_type_id' => 'required|numeric',
                 'custom_template.name' => "nullable|required_if:custom_template.save,true",
                 'step' => 'required|numeric',
-            ];
+            ]);
 
             $agreementRules = [];
 
@@ -556,6 +806,18 @@ class AgreementController extends Controller
                 return response()->json($validator->errors(), 422);
             }
 
+            // Шаблон соглашения можно использовать и перезаписывать только свой.
+            // Проверяем до любых изменений в базе, чтобы ничего не сохранилось частично.
+            $custom_template_id = $request->input('custom_template.id');
+
+            if ($custom_template_id && !$this->findOwnAgreementTemplate($custom_template_id)) {
+                return response()->json([
+                    'custom_template.id' => [
+                        __('validation.exists', ['attribute' => __('validation.attributes.custom_template.id')])
+                    ]
+                ], 422);
+            }
+
             $data = collect($request->except(['lang', 'step']))
             ->map(function ($v){
                 return is_string($v) ? strip_tags($v) : $v;
@@ -579,8 +841,8 @@ class AgreementController extends Controller
                     $custom_template = $request->custom_template;
 
                     if(isset($custom_template['id'])){
-                        $search_template = CustomAgreementTemplate::findOrFail($custom_template['id']);
-                        
+                        $search_template = $this->findOwnAgreementTemplate($custom_template['id'], true);
+
                         if($custom_template['save'] === true){
                             $search_template->template_name = mb_ucwords($custom_template['name']);
                             $search_template->data = $agreement_data;
@@ -620,7 +882,7 @@ class AgreementController extends Controller
                     $custom_template = $request->custom_template;
 
                     if(isset($custom_template['id'])){
-                        $search_template = CustomAgreementTemplate::findOrFail($custom_template['id']);
+                        $search_template = $this->findOwnAgreementTemplate($custom_template['id'], true);
 
                         if($custom_template['save'] === true){
                             $search_template->template_name = mb_ucwords($custom_template['name']);
@@ -648,28 +910,44 @@ class AgreementController extends Controller
 
             $agreement_id = isset($edit_agreement) ? $edit_agreement->agreement_id : $new_agreement->agreement_id;
 
-            if(isset($edit_agreement)){
-                MediationContract::where('agreement_id', $edit_agreement->agreement_id)
-                ->get()
-                ->each(function ($contract) {
-                    foreach (['original', 'signed'] as $type) {
-                        $path = storage_path("app/public/agreements/contracts/{$type}/{$contract->uuid}.pdf");
+            // Неподписанный договор пересоздаётся по данным формы,
+            // подписанный — остаётся без изменений вместе с файлами и подписями
+            $new_mediation_contract = null;
 
-                        if (File::exists($path)) {
-                            File::delete($path);
+            if (!$signed_contract) {
+                if(isset($edit_agreement)){
+                    MediationContract::where('agreement_id', $edit_agreement->agreement_id)
+                    ->get()
+                    ->each(function ($contract) {
+                        foreach (['original', 'signed'] as $type) {
+                            $path = storage_path("app/public/agreements/contracts/{$type}/{$contract->uuid}.pdf");
+
+                            if (File::exists($path)) {
+                                File::delete($path);
+                            }
                         }
-                    }
-                });
+                    });
 
-                MediationContract::where('agreement_id', $edit_agreement->agreement_id)->delete();
+                    MediationContract::where('agreement_id', $edit_agreement->agreement_id)->delete();
+                }
+
+                // Данные договора: суммы + отредактированные пункты + выбранный шаблон
+                $contract_points = $request->input('contract_points', []);
+
+                $contract_data = [
+                    'prepayment' => $data['contract_data']['prepayment'] ?? null,
+                    'award' => $data['contract_data']['award'] ?? null,
+                    'points' => $contract_points,
+                    'template_id' => $this->saveContractTemplate($request->input('contract_template', []), $contract_points),
+                ];
+
+                $new_mediation_contract = new MediationContract();
+                $new_mediation_contract->uuid = str_replace('-', '', (string) Str::uuid());
+                $new_mediation_contract->data = Crypt::encryptString(json_encode($contract_data));
+                $new_mediation_contract->agreement_id = $agreement_id;
+                $new_mediation_contract->status_type_id = 11;
+                $new_mediation_contract->save();
             }
-
-            $new_mediation_contract = new MediationContract();
-            $new_mediation_contract->uuid = str_replace('-', '', (string) Str::uuid());
-            $new_mediation_contract->data = Crypt::encryptString(json_encode($data['contract_data']));
-            $new_mediation_contract->agreement_id = $agreement_id;
-            $new_mediation_contract->status_type_id = 11;
-            $new_mediation_contract->save();
 
             foreach ($data['agreement_parties'] as $key => $party) {
                 if(isset($party['data']['attorney']) && $party['data']['attorney']['includes'] === true){
@@ -751,7 +1029,7 @@ class AgreementController extends Controller
                 $new_agreement_party->agreement_id = $agreement_id;
                 $new_agreement_party->save();
 
-                if($party['data']['contract']['includes'] === true){
+                if($new_mediation_contract && ($party['data']['contract']['includes'] ?? false) === true){
                     $new_mediation_contract_party = new MediationContractParty();
                     $new_mediation_contract_party->user_id = $new_agreement_party->user_id;
 
@@ -765,6 +1043,8 @@ class AgreementController extends Controller
 
                     $new_mediation_contract_party->mediation_contract_id = $new_mediation_contract->mediation_contract_id;
                     $new_mediation_contract_party->is_mediator = 0;
+                    // Фиксируем данные стороны на момент создания договора (пользователь уже сохранён выше)
+                    $new_mediation_contract_party->party_snapshot = $this->agreementService->make_contract_party_snapshot($new_agreement_party->user_id, false);
                     $new_mediation_contract_party->save();
                 }
             }
@@ -776,24 +1056,109 @@ class AgreementController extends Controller
             $new_party->is_mediator = 1;
             $new_party->save();
 
-            //Сторона медиатора для договора
-            $new_party = new MediationContractParty();
-            $new_party->user_id = $data['mediator_id'];
-            $new_party->mediation_contract_id = $new_mediation_contract->mediation_contract_id;
-            $new_party->is_mediator = 1;
-            $new_party->save();
-
             $this->agreementService->create_agreement_file($uuid, $language->lang_id, false);
             $this->agreementService->create_agreement_file($uuid, $language->lang_id, true);
 
-            $this->agreementService->create_mediation_contract_file($agreement_id, $language->lang_id, false);
-            $this->agreementService->create_mediation_contract_file($agreement_id, $language->lang_id, true);
+            if ($new_mediation_contract) {
+                //Сторона медиатора для договора
+                $new_party = new MediationContractParty();
+                $new_party->user_id = $data['mediator_id'];
+                $new_party->mediation_contract_id = $new_mediation_contract->mediation_contract_id;
+                $new_party->is_mediator = 1;
+                $new_party->party_snapshot = $this->agreementService->make_contract_party_snapshot($data['mediator_id'], true);
+                $new_party->save();
+
+                $this->agreementService->create_mediation_contract_file($agreement_id, $language->lang_id, false);
+                $this->agreementService->create_mediation_contract_file($agreement_id, $language->lang_id, true);
+            }
 
             return response()->json([
                 'status' => 'success',
                 'uuid' => $uuid
             ], 200);
         }
+    }
+
+    /**
+     * Договор медиации соглашения, если его подписала хотя бы одна сторона.
+     * Дополнительно возвращает mediator_id — медиатора, указанного в договоре.
+     */
+    private function findSignedContract($agreement_id)
+    {
+        $contract = MediationContract::where('agreement_id', $agreement_id)->first();
+
+        if (!$contract) {
+            return null;
+        }
+
+        $isSigned = MediationContractParty::where('mediation_contract_id', $contract->mediation_contract_id)
+        ->whereNotNull('sigex_sign_id')
+        ->exists();
+
+        if (!$isSigned) {
+            return null;
+        }
+
+        $contract->mediator_id = MediationContractParty::where('mediation_contract_id', $contract->mediation_contract_id)
+        ->where('is_mediator', 1)
+        ->value('user_id');
+
+        return $contract;
+    }
+
+    // Шаблон соглашения текущего пользователя (чужие шаблоны не находятся)
+    private function findOwnAgreementTemplate($template_id, $orFail = false)
+    {
+        $query = CustomAgreementTemplate::where('template_id', $template_id)
+        ->where('user_id', auth()->user()->user_id);
+
+        return $orFail ? $query->firstOrFail() : $query->first();
+    }
+
+    // Правила проверки договора медиации (шаг 3 и финальное сохранение)
+    private function contractRules()
+    {
+        return [
+            'contract_data.prepayment' => 'required|string',
+            'contract_data.award' => 'required|string',
+            'contract_points' => 'required|array|min:1',
+            'contract_template.name' => 'nullable|required_if:contract_template.save,true|string|max:255',
+        ];
+    }
+
+    /**
+     * Сохраняет пункты договора как шаблон пользователя, если он об этом попросил.
+     * Возвращает id шаблона, на котором основан договор (или null).
+     */
+    private function saveContractTemplate($contract_template, $contract_points)
+    {
+        $user_id = auth()->user()->user_id;
+        $template_id = $contract_template['id'] ?? null;
+        $save = ($contract_template['save'] ?? false) === true;
+
+        $template = null;
+
+        if ($template_id) {
+            // Только свои шаблоны
+            $template = CustomMediationContractTemplate::where('template_id', $template_id)
+            ->where('user_id', $user_id)
+            ->first();
+        }
+
+        if (!$save) {
+            return $template ? $template->template_id : null;
+        }
+
+        if (!$template) {
+            $template = new CustomMediationContractTemplate();
+            $template->user_id = $user_id;
+        }
+
+        $template->template_name = mb_ucwords($contract_template['name']);
+        $template->data = Crypt::encryptString(json_encode($contract_points));
+        $template->save();
+
+        return $template->template_id;
     }
 
     public function sign(Request $request)
