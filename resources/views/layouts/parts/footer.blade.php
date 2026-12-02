@@ -14,7 +14,8 @@
                                 @if($doctype === 'contract')
                                     <b>{{ $labels['party'] }}:</b>
                                 @elseif($doctype === 'agreement')
-                                    <b>{{ $labels['party'] }}-{{$k + 1}}:</b>
+                                    {{-- По-казахски номер стоит перед словом: «1-Тарап» --}}
+                                    <b>@if(($lang ?? 'ru') === 'kk'){{$k + 1}}-{{ $labels['party'] }}@else{{ $labels['party'] }}-{{$k + 1}}@endif:</b>
                                 @endif
                             @else
                                 <b>{{ $labels['mediator'] }}:</b>

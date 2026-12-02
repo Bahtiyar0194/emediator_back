@@ -304,6 +304,7 @@ return [
 
         'contract_points' => 'Текст договора',
         'contract_lang' => 'Язык договора',
+        'agreement_lang' => 'Язык соглашения',
 
         'contract_template' => [
             'name' => 'Название шаблона договора',

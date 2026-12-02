@@ -1,6 +1,6 @@
-    {{-- Договор на казахском — отдельная шапка; соглашение и русский договор — ниже --}}
-    @if($doctype === 'contract' && ($lang ?? 'ru') === 'kk')
-        @include('layouts.parts.header_contract_kk')
+    {{-- Документ на казахском (договор или соглашение) — отдельная шапка; русские — ниже --}}
+    @if(($lang ?? 'ru') === 'kk')
+        @include('layouts.parts.header_kk')
     @else
     @if($doctype === 'contract')
         <p style="text-align: center;"><b>ДОГОВОР<br>о проведении процедуры медиации</b></p>
