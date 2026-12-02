@@ -11,6 +11,7 @@ use App\Models\MediationContractParty;
 use App\Models\MediationContractTypicalPoint;
 
 use Illuminate\Support\Facades\Crypt;
+use Illuminate\Support\Facades\View;
 use SimpleSoftwareIO\QrCode\Facades\QrCode;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Storage;
@@ -18,8 +19,25 @@ use Carbon\Carbon;
 
 class AgreementService
 {
-    public function create_agreement_preview($parties, $mediator_id){
-        
+    /**
+     * Превью шапки документа по данным формы (до сохранения).
+     * $doctype: 'agreement' — соглашение, 'contract' — договор медиации:
+     * в договор входят только стороны с отметкой data.contract.includes.
+     */
+    public function create_agreement_preview($parties, $mediator_id, $lang = 'ru', $doctype = 'agreement'){
+        $lang = $this->document_lang($lang);
+
+        if ($doctype === 'contract') {
+            $parties = array_values(array_filter($parties, function ($party) {
+                return ($party['data']['contract']['includes'] ?? false) === true;
+            }));
+
+            // Без сторон договора шапка бессмысленна
+            if (!count($parties)) {
+                return null;
+            }
+        }
+
         foreach ($parties as &$party) {
             $party['is_mediator'] = 0;
         }
@@ -54,17 +72,24 @@ class AgreementService
         $parties[] = $mediatorObj;
 
         return view('layouts.parts.header', [
-            'doctype' => 'agreement',
+            'doctype' => $doctype,
             'document' => (object) [
                 'updated_at' => now()
             ],
             // 'data' => json_decode(json_encode($agreement_data)),
             'parties' => json_decode(json_encode($parties)),
             // 'signed' => true
+            'lang' => $lang,
+            'lang_id' => self::DOCUMENT_LANG_IDS[$lang],
         ])->render();
     }
 
     public function create_agreement_file($uuid, $lang_id, $signed){
+        // Язык соглашения хранится в самом соглашении и не зависит от языка интерфейса
+        // того, кто сохраняет или подписывает ($lang_id оставлен для совместимости вызовов)
+        $agreement_lang = $this->document_lang(Agreement::where('uuid', $uuid)->value('lang'));
+        $lang_id = self::DOCUMENT_LANG_IDS[$agreement_lang];
+
         $agreement = Agreement::leftJoin('types_of_agreements', 'agreements.agreement_type_id', '=', 'types_of_agreements.agreement_type_id')
         ->leftJoin('types_of_agreements_lang', 'types_of_agreements.agreement_type_id', '=', 'types_of_agreements_lang.agreement_type_id')
         ->leftJoin('users as initiator', 'agreements.initiator_id', '=', 'initiator.user_id')
@@ -127,21 +152,28 @@ class AgreementService
             }
         }
 
-        $typical_points = AgreementTypicalPoint::where('show_status_id', 1)
-        ->orderBy('sort_num', 'asc')
-        ->get();
+        $typical_points = $this->get_agreement_typical_points($lang_id);
 
         $custom_agreement_types = ['arbitary', 'custom'];
 
         $agreement_slug = in_array($agreement->agreement_slug, $custom_agreement_types) ? 'arbitary_custom' : $agreement->agreement_slug;
-        
-        $pdf = Pdf::loadView('agreements.'.$agreement_slug, [
+
+        // Шаблон на языке соглашения: agreements/kk/<slug>, если он есть, иначе русский
+        $view = 'agreements.'.$agreement_slug;
+
+        if ($agreement_lang !== 'ru' && View::exists('agreements.'.$agreement_lang.'.'.$agreement_slug)) {
+            $view = 'agreements.'.$agreement_lang.'.'.$agreement_slug;
+        }
+
+        $pdf = Pdf::loadView($view, [
             'doctype' => 'agreement',
             'document' => $agreement,
             'data' => json_decode(Crypt::decryptString($agreement->data)),
             'parties' => $agreement_parties,
             'points' => $typical_points,
-            'signed' => $signed
+            'signed' => $signed,
+            'lang' => $agreement_lang,
+            'lang_id' => $lang_id,
         ])
         ->setOption('title', $uuid.'.pdf')
         ->setOption('author', 'EMediator.kz');
@@ -289,13 +321,18 @@ class AgreementService
         
         $contract_data = json_decode(Crypt::decryptString($mediation_contract->data));
 
+        // Язык договора хранится в самом договоре и не зависит от языка интерфейса того,
+        // кто сохраняет или подписывает. Договоры, созданные до этого, — русские.
+        $contract_lang = $this->contract_lang($contract_data);
+        $contract_lang_id = self::DOCUMENT_LANG_IDS[$contract_lang];
+
         // Пункты договора: сохранённые пользователем, а для договоров,
         // созданных до появления редактора, — типовые
         $contract_points = !empty($contract_data->points)
             ? json_decode(json_encode($contract_data->points))
-            : json_decode(json_encode($this->get_contract_typical_points($lang_id)));
+            : json_decode(json_encode($this->get_contract_typical_points($contract_lang_id)));
 
-        $contract_points = $this->fill_contract_placeholders($contract_points, $contract_data);
+        $contract_points = $this->fill_contract_placeholders($contract_points, $contract_data, $contract_lang);
 
         $pdf = Pdf::loadView('layouts.mediation.contract', [
             'doctype' => 'contract',
@@ -303,7 +340,9 @@ class AgreementService
             'data' => $contract_data,
             'points' => $contract_points,
             'parties' => $contract_parties,
-            'signed' => $signed
+            'signed' => $signed,
+            'lang' => $contract_lang,
+            'lang_id' => $contract_lang_id,
         ])
         ->setOption('title', $mediation_contract->uuid.'.pdf')
         ->setOption('author', 'EMediator.kz');
@@ -511,15 +550,90 @@ class AgreementService
     }
 
     /**
-     * Подставляет суммы договора в плейсхолдеры {prepayment} и {award}
-     * во всех пунктах дерева.
+     * Типовые пункты договора на всех поддерживаемых языках: ['ru' => [...], 'kk' => [...]].
      */
-    private function fill_contract_placeholders($points, $contract_data)
+    public function get_contract_typical_points_by_lang()
     {
-        $formatAmount = function ($value) {
+        $result = [];
+
+        foreach (self::DOCUMENT_LANG_IDS as $lang => $lang_id) {
+            $result[$lang] = $this->get_contract_typical_points($lang_id);
+        }
+
+        return $result;
+    }
+
+    // Языки, на которых может быть составлен документ (договор, соглашение): lang_tag => lang_id
+    public const DOCUMENT_LANG_IDS = ['ru' => 2, 'kk' => 1];
+
+    // Допустимый язык документа; неизвестный или отсутствующий — русский
+    public function document_lang($lang)
+    {
+        return is_string($lang) && array_key_exists($lang, self::DOCUMENT_LANG_IDS) ? $lang : 'ru';
+    }
+
+    // lang_id выбранного языка документа (неизвестный — русский)
+    public function document_lang_id($lang)
+    {
+        return self::DOCUMENT_LANG_IDS[$this->document_lang($lang)];
+    }
+
+    // Код языка документа по lang_id (неизвестный — русский)
+    public function document_lang_by_id($lang_id)
+    {
+        $lang = array_search((int) $lang_id, self::DOCUMENT_LANG_IDS, true);
+
+        return $lang === false ? 'ru' : $lang;
+    }
+
+    // Язык договора из его данных; неизвестный или отсутствующий — русский
+    public function contract_lang($contract_data)
+    {
+        $lang = is_object($contract_data) ? ($contract_data->lang ?? null) : ($contract_data['lang'] ?? null);
+
+        return $this->document_lang($lang);
+    }
+
+    /**
+     * Типовые пункты соглашения на всех поддерживаемых языках: ['ru' => [...], 'kk' => [...]].
+     * Если для языка пунктов нет — берутся русские.
+     */
+    public function get_agreement_typical_points_by_lang()
+    {
+        $result = [];
+
+        foreach (self::DOCUMENT_LANG_IDS as $lang => $lang_id) {
+            $result[$lang] = $this->get_agreement_typical_points($lang_id);
+        }
+
+        return $result;
+    }
+
+    public function get_agreement_typical_points($lang_id)
+    {
+        $query = AgreementTypicalPoint::where('show_status_id', 1)
+        ->orderBy('sort_num', 'asc')
+        ->orderBy('point_id', 'asc');
+
+        $points = (clone $query)->where('lang_id', $lang_id)->get();
+
+        return $points->isNotEmpty()
+            ? $points
+            : (clone $query)->where('lang_id', self::DOCUMENT_LANG_IDS['ru'])->get();
+    }
+
+    /**
+     * Подставляет суммы договора в плейсхолдеры {prepayment} и {award}
+     * во всех пунктах дерева — цифрами и прописью на языке договора.
+     */
+    private function fill_contract_placeholders($points, $contract_data, $lang = 'ru')
+    {
+        $currency = $lang === 'kk' ? 'теңге' : 'тенге';
+
+        $formatAmount = function ($value) use ($lang, $currency) {
             $amount = (int) str_replace(' ', '', (string) $value);
 
-            return number_format($amount, 0, '.', ' ') . ' (' . numStr($amount, 'ru') . ') тенге';
+            return number_format($amount, 0, '.', ' ') . ' (' . numStr($amount, $lang) . ') ' . $currency;
         };
 
         $replacements = [

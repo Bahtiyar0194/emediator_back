@@ -1,3 +1,7 @@
+    {{-- Документ на казахском (договор или соглашение) — отдельная шапка; русские — ниже --}}
+    @if(($lang ?? 'ru') === 'kk')
+        @include('layouts.parts.header_kk')
+    @else
     @if($doctype === 'contract')
         <p style="text-align: center;"><b>ДОГОВОР<br>о проведении процедуры медиации</b></p>
     @elseif($doctype === 'agreement')
@@ -9,7 +13,8 @@
             <td align="left"><b>{{ getLocation($parties[count($parties) - 1]->data->location->id, 2) }}</b></td>
             @endif
             <td align="right">
-                <b>{{ $document->updated_at->locale('ru')->translatedFormat('"d" F Y г.') }}</b>
+                {{-- Месяц в родительном падеже («июня»): Carbon даёт его, только когда день стоит прямо перед месяцем --}}
+                <b>"{{ $document->updated_at->format('d') }}" {{ explode(' ', $document->updated_at->copy()->locale('ru')->isoFormat('D MMMM'))[1] }} {{ $document->updated_at->format('Y') }} г.</b>
             </td>
         </tr>
     </table>
@@ -29,14 +34,17 @@
                     проживающий(-ая) по адресу: <b>{{ getFullLocation($party->data->location->id, 2) }}, @if($party->data->location->is_district === true && isset($party->data->location->village)) пос. {{ $party->data->location->village }}, @endif ул/мкр.
                     {{ $party->data->location->street }} д. {{ $party->data->location->house }} @if(isset($party->data->location->flat))кв. {{ $party->data->location->flat }}@endif</b>, @if(isset($party->data->attorney) && $party->data->attorney->includes === true && isset($party->data->attorney->person)) а также представляющий(-ая) его(её) интересы на основании доверенности за № <b>{{ $party->data->attorney->num}}</b> от <b>{{ formatDate($party->data->attorney->date, 'd.m.Y') }} г.</b>, <b>{{ $party->data->attorney->person->last_name }} {{ $party->data->attorney->person->first_name }} @if (isset($party->data->attorney->person->given_name)){{ $party->data->attorney->person->given_name }}@endif</b>, ИИН: <b>{{ $party->data->attorney->person->iin }}</b>,
                     проживающий(-ая) по адресу: <b>{{ getFullLocation($party->data->attorney->person->data->location->id, 2) }}, @if($party->data->attorney->person->data->location->is_district === true && isset($party->data->attorney->person->data->location->village)) пос. {{ $party->data->attorney->person->data->location->village }}, @endif ул/мкр.
-                    {{ $party->data->attorney->person->data->location->street }} д. {{ $party->data->attorney->person->data->location->house }} @if(isset($party->data->attorney->person->data->location->flat))кв. {{ $party->data->attorney->person->data->location->flat }}@endif</b>, @endif именуемый(-ая) в дальнейшем <b>"Сторона@if(count($parties) > 2)-{{$key + 1}}@endif"</b> @if($key > 0) c другой стороны, @if($key === (count($parties) - 2))совместно именуемые <b>"Стороны"</b>@else и @endif @else с одной стороны и @endif<br>
+                    {{ $party->data->attorney->person->data->location->street }} д. {{ $party->data->attorney->person->data->location->house }} @if(isset($party->data->attorney->person->data->location->flat))кв. {{ $party->data->attorney->person->data->location->flat }}@endif</b>, @endif именуемый(-ая) в дальнейшем <b>"Сторона@if(count($parties) > 2)-{{$key + 1}}@endif"</b> @if($key > 0) c другой стороны, @if($key === (count($parties) - 2))совместно именуемые <b>"Стороны"</b>,@else и @endif @else с одной стороны и @endif<br>
                 @else
                     @if($doctype === 'contract')
-                        а также профессиональный медиатор общественного объединения <b>"{{ $party->mediator->association_name_full }}"</b> <b>{{ $party->last_name }} {{ $party->first_name }} @if(isset($party->given_name)){{ $party->given_name }}@endif</b>, именуемый(-ая) в дальнейшем <b>"Медиатор"</b>, действующий(-ая) на основании Сертификата <b>№ {{ $party->mediator->cert_num }} от {{ formatDate($party->mediator->cert_date, 'd.m.Y') }}г.</b>, включенный в реестр профессиональных медиаторов, заключили настоящий Договор о нижеследующем:
+                        {{-- При одной стороне предыдущая фраза уже заканчивается на «и» («с одной стороны и») --}}
+                        @if(count($parties) > 2)а также @endif
+                        профессиональный медиатор общественного объединения <b>"{{ $party->mediator->association_name_full }}"</b> <b>{{ $party->last_name }} {{ $party->first_name }} @if(isset($party->given_name)){{ $party->given_name }}@endif</b>, именуемый(-ая) в дальнейшем <b>"Медиатор"</b>, действующий(-ая) на основании Сертификата <b>№ {{ $party->mediator->cert_num }} от {{ formatDate($party->mediator->cert_date, 'd.m.Y') }}г.</b>, включенный в реестр профессиональных медиаторов, заключили настоящий Договор о нижеследующем:
                     @elseif($doctype === 'agreement')
                         с участием профессионального медиатора общественного объединения <b>"{{ $party->mediator->association_name_full }}"</b> <b>{{ $party->last_name }} {{ $party->first_name }} @if(isset($party->given_name)){{ $party->given_name }}@endif</b>, действующий(-ая) на основании Сертификата <b>№ {{ $party->mediator->cert_num }} от {{ formatDate($party->mediator->cert_date, 'd.m.Y') }}г.</b>, заключили настоящее Соглашение о нижеследующем:
                     @endif
                 @endif
             </p>
-        @endforeach 
+        @endforeach
     </div>
+    @endif

@@ -107,9 +107,8 @@ class AgreementController extends Controller
         )
         ->get();
 
-        $typical_points = AgreementTypicalPoint::where('show_status_id', 1)
-        ->orderBy('sort_num', 'asc')
-        ->get();
+        // Типовые пункты соглашения на всех языках: язык соглашения выбирается в форме
+        $typical_points = $this->agreementService->get_agreement_typical_points_by_lang();
 
         // Статусы документов (соглашений и договоров) для фильтра на дашборде
         $document_statuses = DB::table('types_of_status')
@@ -128,7 +127,8 @@ class AgreementController extends Controller
 
         $attributes = new \stdClass();
         $attributes->document_statuses = $document_statuses;
-        $attributes->contract_typical_points = $this->agreementService->get_contract_typical_points($language->lang_id);
+        // Типовые пункты договора на всех языках: язык договора выбирается в форме
+        $attributes->contract_typical_points = $this->agreementService->get_contract_typical_points_by_lang();
 
         $attributes->locations = $locations;
         $attributes->agreement_types = $agreement_types;
@@ -154,6 +154,9 @@ class AgreementController extends Controller
             if(isset($template->data)){
                 $template->data = json_decode(Crypt::decryptString($template->data));
             }
+
+            // Код языка шаблона (ru/kk) — для пометки в списке и переключения языка документа
+            $template->lang = $this->agreementService->document_lang_by_id($template->lang_id);
         }
 
         return response()->json($templates, 200);
@@ -171,6 +174,9 @@ class AgreementController extends Controller
             if(isset($template->data)){
                 $template->data = json_decode(Crypt::decryptString($template->data));
             }
+
+            // Код языка шаблона (ru/kk) — для пометки в списке и переключения языка документа
+            $template->lang = $this->agreementService->document_lang_by_id($template->lang_id);
         }
 
         return response()->json($templates, 200);
@@ -433,6 +439,7 @@ class AgreementController extends Controller
             'agreements.uuid',
             'agreements.initiator_id',
             'agreements.data',
+            'agreements.lang',
             'agreements.sigex_document_id',
             'custom_agreement_templates.template_name',
             'initiator.first_name as initiator_first_name',
@@ -687,9 +694,19 @@ class AgreementController extends Controller
                 return response()->json($validator->errors(), 422);
             }
 
+            // Превью шапок на всех языках: язык договора и соглашения выбирают позже (шаги 3 и 4)
+            $preview = function ($doctype) use ($request) {
+                return collect(array_keys(\App\Services\AgreementService::DOCUMENT_LANG_IDS))
+                    ->mapWithKeys(fn ($lang) => [
+                        $lang => $this->agreementService->create_agreement_preview($request->agreement_parties, $request->mediator_id, $lang, $doctype),
+                    ])
+                    ->all();
+            };
+
             return response()->json([
                 'step' => $request->step,
-                'preview' => $this->agreementService->create_agreement_preview($request->agreement_parties, $request->mediator_id)
+                'preview' => $preview('agreement'),
+                'contract_preview' => $preview('contract'),
             ], 200);
         }
         // Шаг 3 — формирование договора медиации
@@ -714,6 +731,7 @@ class AgreementController extends Controller
             // Договор проверяем повторно: финальный запрос — единственный, который сохраняет данные
             $rules = array_merge($signed_contract ? [] : $this->contractRules(), [
                 'agreement_type_id' => 'required|numeric',
+                'agreement_lang' => 'nullable|in:' . implode(',', array_keys(\App\Services\AgreementService::DOCUMENT_LANG_IDS)),
                 'custom_template.name' => "nullable|required_if:custom_template.save,true",
                 'step' => 'required|numeric',
             ]);
@@ -828,6 +846,10 @@ class AgreementController extends Controller
 
             $agreement_data = Crypt::encryptString(json_encode(in_array($agreement_type->agreement_slug, $custom_agreement_types) ? $data['points'] : $data['agreement_data']));
 
+            // Язык соглашения — он же язык шаблона, если пользователь его сохраняет
+            $agreement_lang = $this->agreementService->document_lang($request->input('agreement_lang'));
+            $agreement_lang_id = $this->agreementService->document_lang_id($agreement_lang);
+
             if(isset($request->uuid)){
                 $edit_agreement = Agreement::where('uuid', $request->uuid)
                 ->firstOrFail();
@@ -836,6 +858,7 @@ class AgreementController extends Controller
                 $edit_agreement->agreement_type_id = $request->agreement_type_id;
                 $edit_agreement->sigex_document_id = null;
                 $edit_agreement->status_type_id = 11;
+                $edit_agreement->lang = $agreement_lang;
 
                 if(isset($request->custom_template)){
                     $custom_template = $request->custom_template;
@@ -846,6 +869,7 @@ class AgreementController extends Controller
                         if($custom_template['save'] === true){
                             $search_template->template_name = mb_ucwords($custom_template['name']);
                             $search_template->data = $agreement_data;
+                            $search_template->lang_id = $agreement_lang_id;
                             $search_template->save();
                         }
 
@@ -856,6 +880,7 @@ class AgreementController extends Controller
                         $new_custom_agreement_template->template_name = mb_ucwords($custom_template['name']);
                         $new_custom_agreement_template->user_id = auth()->user()->user_id;
                         $new_custom_agreement_template->data = $agreement_data;
+                        $new_custom_agreement_template->lang_id = $agreement_lang_id;
                         $new_custom_agreement_template->save();
 
                         $edit_agreement->custom_template_id = $new_custom_agreement_template->template_id;
@@ -877,6 +902,7 @@ class AgreementController extends Controller
                 $new_agreement->data = $agreement_data;
                 $new_agreement->agreement_type_id = $request->agreement_type_id;
                 $new_agreement->status_type_id = 11;
+                $new_agreement->lang = $agreement_lang;
 
                 if(isset($request->custom_template)){
                     $custom_template = $request->custom_template;
@@ -887,6 +913,7 @@ class AgreementController extends Controller
                         if($custom_template['save'] === true){
                             $search_template->template_name = mb_ucwords($custom_template['name']);
                             $search_template->data = $agreement_data;
+                            $search_template->lang_id = $agreement_lang_id;
                             $search_template->save();
                         }
 
@@ -897,6 +924,7 @@ class AgreementController extends Controller
                         $new_custom_agreement_template->template_name = mb_ucwords($custom_template['name']);
                         $new_custom_agreement_template->user_id = auth()->user()->user_id;
                         $new_custom_agreement_template->data = $agreement_data;
+                        $new_custom_agreement_template->lang_id = $agreement_lang_id;
                         $new_custom_agreement_template->save();
 
                         $new_agreement->custom_template_id = $new_custom_agreement_template->template_id;
@@ -933,12 +961,15 @@ class AgreementController extends Controller
 
                 // Данные договора: суммы + отредактированные пункты + выбранный шаблон
                 $contract_points = $request->input('contract_points', []);
+                $contract_lang = $this->agreementService->contract_lang(['lang' => $request->input('contract_lang')]);
 
                 $contract_data = [
                     'prepayment' => $data['contract_data']['prepayment'] ?? null,
                     'award' => $data['contract_data']['award'] ?? null,
+                    // Язык договора: шапка, подписи и суммы прописью в PDF
+                    'lang' => $contract_lang,
                     'points' => $contract_points,
-                    'template_id' => $this->saveContractTemplate($request->input('contract_template', []), $contract_points),
+                    'template_id' => $this->saveContractTemplate($request->input('contract_template', []), $contract_points, $contract_lang),
                 ];
 
                 $new_mediation_contract = new MediationContract();
@@ -1122,15 +1153,17 @@ class AgreementController extends Controller
             'contract_data.prepayment' => 'required|string',
             'contract_data.award' => 'required|string',
             'contract_points' => 'required|array|min:1',
+            'contract_lang' => 'nullable|in:' . implode(',', array_keys(\App\Services\AgreementService::DOCUMENT_LANG_IDS)),
             'contract_template.name' => 'nullable|required_if:contract_template.save,true|string|max:255',
         ];
     }
 
     /**
      * Сохраняет пункты договора как шаблон пользователя, если он об этом попросил.
+     * Язык шаблона — язык договора на момент сохранения.
      * Возвращает id шаблона, на котором основан договор (или null).
      */
-    private function saveContractTemplate($contract_template, $contract_points)
+    private function saveContractTemplate($contract_template, $contract_points, $contract_lang = 'ru')
     {
         $user_id = auth()->user()->user_id;
         $template_id = $contract_template['id'] ?? null;
@@ -1156,6 +1189,7 @@ class AgreementController extends Controller
 
         $template->template_name = mb_ucwords($contract_template['name']);
         $template->data = Crypt::encryptString(json_encode($contract_points));
+        $template->lang_id = $this->agreementService->document_lang_id($contract_lang);
         $template->save();
 
         return $template->template_id;

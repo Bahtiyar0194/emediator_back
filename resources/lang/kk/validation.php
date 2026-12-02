@@ -285,6 +285,8 @@ return [
         ],
 
         'contract_points' => 'Шарттың мәтіні',
+        'contract_lang' => 'Шарттың тілі',
+        'agreement_lang' => 'Келісімнің тілі',
 
         'contract_template' => [
             'name' => 'Шарт үлгісінің атауы',

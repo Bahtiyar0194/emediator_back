@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ru">
+<html lang="{{ $lang ?? 'ru' }}">
     <head>
         <meta charset="UTF-8">
         {{-- <link rel="preconnect" href="https://fonts.googleapis.com">
