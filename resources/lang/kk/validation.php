@@ -280,7 +280,14 @@ return [
         ],
 
         'custom_template' => [
+            'id' => 'Үлгі',
             'name' => 'Үлгінің атауы',
+        ],
+
+        'contract_points' => 'Шарттың мәтіні',
+
+        'contract_template' => [
+            'name' => 'Шарт үлгісінің атауы',
         ],
     ],
 ];

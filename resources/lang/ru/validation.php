@@ -298,7 +298,14 @@ return [
         ],
 
         'custom_template' => [
+            'id' => 'Шаблон',
             'name' => 'Название шаблона',
+        ],
+
+        'contract_points' => 'Текст договора',
+
+        'contract_template' => [
+            'name' => 'Название шаблона договора',
         ],
     ], 
 ];

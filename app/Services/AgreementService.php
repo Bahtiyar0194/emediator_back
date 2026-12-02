@@ -8,6 +8,7 @@ use App\Models\AgreementParty;
 use App\Models\AgreementTypicalPoint;
 use App\Models\MediationContract;
 use App\Models\MediationContractParty;
+use App\Models\MediationContractTypicalPoint;
 
 use Illuminate\Support\Facades\Crypt;
 use SimpleSoftwareIO\QrCode\Facades\QrCode;
@@ -256,13 +257,17 @@ class AgreementService
             'mediation_contract_parties.sigex_sign_id',
             'mediation_contract_parties.sigex_sign',
             'mediation_contract_parties.signed_at',
-            'mediation_contract_parties.attorney_data'
+            'mediation_contract_parties.attorney_data',
+            'mediation_contract_parties.party_snapshot'
         )
         ->where('mediation_contract_parties.mediation_contract_id', $mediation_contract->mediation_contract_id)
         ->orderBy('mediation_contract_parties.id', 'asc')
         ->get();
 
         foreach ($contract_parties as $key => $party) {
+            // Данные стороны — на момент создания договора, а не текущие из профиля
+            $this->apply_contract_party_snapshot($party);
+
             if(isset($party->data)){
                 $party->data = json_decode(Crypt::decryptString($party->data));
             }
@@ -278,17 +283,25 @@ class AgreementService
             }
 
             if($party->is_mediator === 1){
-                $mediator = Mediator::where('user_id', $party->user_id)
-                ->first();
-
-                $party->mediator = $mediator;
+                $party->mediator = $this->contract_party_mediator($party);
             }
         }
         
+        $contract_data = json_decode(Crypt::decryptString($mediation_contract->data));
+
+        // Пункты договора: сохранённые пользователем, а для договоров,
+        // созданных до появления редактора, — типовые
+        $contract_points = !empty($contract_data->points)
+            ? json_decode(json_encode($contract_data->points))
+            : json_decode(json_encode($this->get_contract_typical_points($lang_id)));
+
+        $contract_points = $this->fill_contract_placeholders($contract_points, $contract_data);
+
         $pdf = Pdf::loadView('layouts.mediation.contract', [
             'doctype' => 'contract',
             'document' => $mediation_contract,
-            'data' => json_decode(Crypt::decryptString($mediation_contract->data)),
+            'data' => $contract_data,
+            'points' => $contract_points,
             'parties' => $contract_parties,
             'signed' => $signed
         ])
@@ -387,6 +400,146 @@ class AgreementService
 
         // сохраняем файл
         Storage::disk('public')->put($path, $pdf->output());
+    }
+
+    /**
+     * Снимок данных стороны договора на текущий момент (зашифрованный JSON).
+     * data хранится в том же зашифрованном виде, что и users.data,
+     * поэтому код, читающий стороны, после apply_contract_party_snapshot() не меняется.
+     */
+    public function make_contract_party_snapshot($user_id, $is_mediator)
+    {
+        $user = User::where('user_id', $user_id)->first();
+
+        if (!$user) {
+            return null;
+        }
+
+        $snapshot = [
+            'first_name' => $user->first_name,
+            'last_name' => $user->last_name,
+            'given_name' => $user->given_name,
+            'iin' => $user->iin,
+            'data' => $user->getRawOriginal('data'),
+            'mediator' => $is_mediator
+                ? optional(Mediator::where('user_id', $user_id)->first())->toArray()
+                : null,
+        ];
+
+        return Crypt::encryptString(json_encode($snapshot));
+    }
+
+    /**
+     * Подменяет данные стороны договора (из users / mediators) снимком на момент создания договора.
+     * Вызывать сразу после выборки, до расшифровки $party->data.
+     * Для договоров без снимка ничего не меняет.
+     */
+    public function apply_contract_party_snapshot($party)
+    {
+        $raw = $party->party_snapshot ?? null;
+        unset($party->party_snapshot);
+
+        if (empty($raw)) {
+            return $party;
+        }
+
+        $snapshot = json_decode(Crypt::decryptString($raw));
+
+        if (!$snapshot) {
+            return $party;
+        }
+
+        $party->first_name = $snapshot->first_name;
+        $party->last_name = $snapshot->last_name;
+        $party->given_name = $snapshot->given_name;
+        $party->iin = $snapshot->iin;
+        $party->data = $snapshot->data;
+
+        if (!empty($snapshot->mediator)) {
+            $party->snapshot_mediator = $snapshot->mediator;
+        }
+
+        return $party;
+    }
+
+    /**
+     * Сведения о медиаторе стороны договора: из снимка, если он есть, иначе — текущие.
+     */
+    public function contract_party_mediator($party)
+    {
+        if (isset($party->snapshot_mediator)) {
+            $mediator = $party->snapshot_mediator;
+            unset($party->snapshot_mediator);
+
+            return $mediator;
+        }
+
+        return Mediator::where('user_id', $party->user_id)->first();
+    }
+
+    /**
+     * Типовые пункты договора медиации деревом: [{point_id, content, children: [...]}].
+     * Если для языка пунктов нет — берём русские.
+     */
+    public function get_contract_typical_points($lang_id)
+    {
+        $query = MediationContractTypicalPoint::where('show_status_id', 1)
+        ->orderBy('sort_num', 'asc')
+        ->orderBy('point_id', 'asc');
+
+        $points = (clone $query)->where('lang_id', $lang_id)->get();
+
+        if ($points->isEmpty()) {
+            $points = (clone $query)->where('lang_id', 2)->get();
+        }
+
+        $build = function ($parentId) use (&$build, $points) {
+            return $points
+            ->where('parent_id', $parentId)
+            ->values()
+            ->map(function ($point) use ($build) {
+                return [
+                    'point_id' => $point->point_id,
+                    'content' => $point->content,
+                    'children' => $build($point->point_id),
+                ];
+            })
+            ->all();
+        };
+
+        return $build(null);
+    }
+
+    /**
+     * Подставляет суммы договора в плейсхолдеры {prepayment} и {award}
+     * во всех пунктах дерева.
+     */
+    private function fill_contract_placeholders($points, $contract_data)
+    {
+        $formatAmount = function ($value) {
+            $amount = (int) str_replace(' ', '', (string) $value);
+
+            return number_format($amount, 0, '.', ' ') . ' (' . numStr($amount, 'ru') . ') тенге';
+        };
+
+        $replacements = [
+            '{prepayment}' => $formatAmount($contract_data->prepayment ?? 0),
+            '{award}' => $formatAmount($contract_data->award ?? 0),
+        ];
+
+        $fill = function ($points) use (&$fill, $replacements) {
+            foreach ($points as $point) {
+                $point->content = strtr((string) ($point->content ?? ''), $replacements);
+
+                if (!empty($point->children)) {
+                    $point->children = $fill($point->children);
+                }
+            }
+
+            return $points;
+        };
+
+        return $fill($points ?? []);
     }
 
     public function get_agreement_types($language){
