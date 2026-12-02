@@ -1,3 +1,9 @@
+    @php
+        // Подписи полей на языке документа (казахский — только для договора медиации)
+        $labels = ($lang ?? 'ru') === 'kk'
+            ? ['party' => 'Тарап', 'mediator' => 'Медиатор', 'name' => 'Т.А.Ә.', 'iin' => 'ЖСН', 'representative' => 'Тараптың өкілі', 'not_signed' => 'Қол қойылмаған']
+            : ['party' => 'Сторона', 'mediator' => 'Медиатор', 'name' => 'Ф.И.О', 'iin' => 'ИИН', 'representative' => 'Представитель стороны', 'not_signed' => 'Не подписано'];
+    @endphp
     @if($signed === true)
         <table class="bordered">
             <tbody>
@@ -6,27 +12,27 @@
                         <td style="padding: 10px">
                             @if ($party->is_mediator === 0)
                                 @if($doctype === 'contract')
-                                    <b>Сторона:</b>
+                                    <b>{{ $labels['party'] }}:</b>
                                 @elseif($doctype === 'agreement')
-                                    <b>Сторона-{{$k + 1}}:</b>
+                                    <b>{{ $labels['party'] }}-{{$k + 1}}:</b>
                                 @endif
                             @else
-                                <b>Медиатор:</b>
+                                <b>{{ $labels['mediator'] }}:</b>
                             @endif
                             <br>
                             <br>
-                            Ф.И.О: <b>{{ $party->last_name }} {{ $party->first_name }} @if (isset($party->given_name)){{ $party->given_name }}@endif</b>
+                            {{ $labels['name'] }}: <b>{{ $party->last_name }} {{ $party->first_name }} @if (isset($party->given_name)){{ $party->given_name }}@endif</b>
                             <br>
-                            ИИН: <b>{{ $party->iin }}</b>
+                            {{ $labels['iin'] }}: <b>{{ $party->iin }}</b>
                             <br>
                             <br>
 
                             @if(isset($party->data->attorney) && $party->data->attorney->includes === true && isset($party->data->attorney->person))
-                            <b>Представитель стороны:</b>
+                            <b>{{ $labels['representative'] }}:</b>
                             <br>
-                            Ф.И.О: <b>{{ $party->data->attorney->person->last_name }} {{ $party->data->attorney->person->first_name }} @if (isset($party->data->attorney->person->given_name)){{ $party->data->attorney->person->given_name }}@endif</b>
+                            {{ $labels['name'] }}: <b>{{ $party->data->attorney->person->last_name }} {{ $party->data->attorney->person->first_name }} @if (isset($party->data->attorney->person->given_name)){{ $party->data->attorney->person->given_name }}@endif</b>
                             <br>
-                            ИИН: <b>{{ $party->data->attorney->person->iin }}</b>
+                            {{ $labels['iin'] }}: <b>{{ $party->data->attorney->person->iin }}</b>
                             <br>
                             <br>
                             @endif
@@ -34,7 +40,7 @@
                             @if(isset($party->qr_text))
                                 <img width="120" src="data:image/png;base64, {!! generateQr($party->qr_text, 500, 0) !!}">
                             @else
-                                <b style="color: red">Не подписано</b>
+                                <b style="color: red">{{ $labels['not_signed'] }}</b>
                             @endif
                         </td>
                     @endforeach

@@ -128,7 +128,8 @@ class AgreementController extends Controller
 
         $attributes = new \stdClass();
         $attributes->document_statuses = $document_statuses;
-        $attributes->contract_typical_points = $this->agreementService->get_contract_typical_points($language->lang_id);
+        // Типовые пункты договора на всех языках: язык договора выбирается в форме
+        $attributes->contract_typical_points = $this->agreementService->get_contract_typical_points_by_lang();
 
         $attributes->locations = $locations;
         $attributes->agreement_types = $agreement_types;
@@ -937,6 +938,8 @@ class AgreementController extends Controller
                 $contract_data = [
                     'prepayment' => $data['contract_data']['prepayment'] ?? null,
                     'award' => $data['contract_data']['award'] ?? null,
+                    // Язык договора: шапка, подписи и суммы прописью в PDF
+                    'lang' => $this->agreementService->contract_lang(['lang' => $request->input('contract_lang')]),
                     'points' => $contract_points,
                     'template_id' => $this->saveContractTemplate($request->input('contract_template', []), $contract_points),
                 ];
@@ -1122,6 +1125,7 @@ class AgreementController extends Controller
             'contract_data.prepayment' => 'required|string',
             'contract_data.award' => 'required|string',
             'contract_points' => 'required|array|min:1',
+            'contract_lang' => 'nullable|in:' . implode(',', array_keys(\App\Services\AgreementService::CONTRACT_LANG_IDS)),
             'contract_template.name' => 'nullable|required_if:contract_template.save,true|string|max:255',
         ];
     }

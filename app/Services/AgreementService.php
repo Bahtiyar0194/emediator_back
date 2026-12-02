@@ -289,13 +289,18 @@ class AgreementService
         
         $contract_data = json_decode(Crypt::decryptString($mediation_contract->data));
 
+        // Язык договора хранится в самом договоре и не зависит от языка интерфейса того,
+        // кто сохраняет или подписывает. Договоры, созданные до этого, — русские.
+        $contract_lang = $this->contract_lang($contract_data);
+        $contract_lang_id = self::CONTRACT_LANG_IDS[$contract_lang];
+
         // Пункты договора: сохранённые пользователем, а для договоров,
         // созданных до появления редактора, — типовые
         $contract_points = !empty($contract_data->points)
             ? json_decode(json_encode($contract_data->points))
-            : json_decode(json_encode($this->get_contract_typical_points($lang_id)));
+            : json_decode(json_encode($this->get_contract_typical_points($contract_lang_id)));
 
-        $contract_points = $this->fill_contract_placeholders($contract_points, $contract_data);
+        $contract_points = $this->fill_contract_placeholders($contract_points, $contract_data, $contract_lang);
 
         $pdf = Pdf::loadView('layouts.mediation.contract', [
             'doctype' => 'contract',
@@ -303,7 +308,9 @@ class AgreementService
             'data' => $contract_data,
             'points' => $contract_points,
             'parties' => $contract_parties,
-            'signed' => $signed
+            'signed' => $signed,
+            'lang' => $contract_lang,
+            'lang_id' => $contract_lang_id,
         ])
         ->setOption('title', $mediation_contract->uuid.'.pdf')
         ->setOption('author', 'EMediator.kz');
@@ -511,15 +518,42 @@ class AgreementService
     }
 
     /**
-     * Подставляет суммы договора в плейсхолдеры {prepayment} и {award}
-     * во всех пунктах дерева.
+     * Типовые пункты договора на всех поддерживаемых языках: ['ru' => [...], 'kk' => [...]].
      */
-    private function fill_contract_placeholders($points, $contract_data)
+    public function get_contract_typical_points_by_lang()
     {
-        $formatAmount = function ($value) {
+        $result = [];
+
+        foreach (self::CONTRACT_LANG_IDS as $lang => $lang_id) {
+            $result[$lang] = $this->get_contract_typical_points($lang_id);
+        }
+
+        return $result;
+    }
+
+    // Языки, на которых может быть составлен договор медиации: lang_tag => lang_id
+    public const CONTRACT_LANG_IDS = ['ru' => 2, 'kk' => 1];
+
+    // Язык договора из его данных; неизвестный или отсутствующий — русский
+    public function contract_lang($contract_data)
+    {
+        $lang = is_object($contract_data) ? ($contract_data->lang ?? null) : ($contract_data['lang'] ?? null);
+
+        return array_key_exists($lang, self::CONTRACT_LANG_IDS) ? $lang : 'ru';
+    }
+
+    /**
+     * Подставляет суммы договора в плейсхолдеры {prepayment} и {award}
+     * во всех пунктах дерева — цифрами и прописью на языке договора.
+     */
+    private function fill_contract_placeholders($points, $contract_data, $lang = 'ru')
+    {
+        $currency = $lang === 'kk' ? 'теңге' : 'тенге';
+
+        $formatAmount = function ($value) use ($lang, $currency) {
             $amount = (int) str_replace(' ', '', (string) $value);
 
-            return number_format($amount, 0, '.', ' ') . ' (' . numStr($amount, 'ru') . ') тенге';
+            return number_format($amount, 0, '.', ' ') . ' (' . numStr($amount, $lang) . ') ' . $currency;
         };
 
         $replacements = [
