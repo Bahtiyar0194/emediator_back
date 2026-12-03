@@ -155,6 +155,7 @@ class AgreementController extends Controller
 
         $templates = CustomAgreementTemplate::where('user_id', $auth_user->user_id)
         ->where('status_type_id', 1)
+        ->orderBy('template_name', 'asc')
         ->get();
 
         foreach ($templates as $key => $template) {
@@ -741,7 +742,7 @@ class AgreementController extends Controller
                 'mediator_id' => $this->mediatorRules($signed_contract),
                 'agreement_type_id' => 'required|numeric',
                 'agreement_lang' => 'nullable|in:' . implode(',', array_keys(\App\Services\AgreementService::DOCUMENT_LANG_IDS)),
-                'custom_template.name' => "nullable|required_if:custom_template.save,true",
+                'custom_template.name' => "nullable|required_if:custom_template.save,true|string|max:255",
                 'step' => 'required|numeric',
             ]);
 
@@ -893,30 +894,15 @@ class AgreementController extends Controller
                 $edit_agreement->lang = $agreement_lang;
 
                 if(isset($request->custom_template)){
-                    $custom_template = $request->custom_template;
+                    [$template_id, $template_created] = $this->saveAgreementTemplate($request->custom_template, $agreement_data, $agreement_lang_id);
 
-                    if(isset($custom_template['id'])){
-                        $search_template = $this->findOwnAgreementTemplate($custom_template['id'], true);
-
-                        if($custom_template['save'] === true){
-                            $search_template->template_name = mb_ucwords($custom_template['name']);
-                            $search_template->data = $agreement_data;
-                            $search_template->lang_id = $agreement_lang_id;
-                            $search_template->save();
-                        }
-
-                        $edit_agreement->custom_template_id = $search_template->template_id;
+                    if ($template_id) {
+                        $edit_agreement->custom_template_id = $template_id;
                     }
-                    elseif ($custom_template['save'] === true) {
-                        $new_custom_agreement_template = new CustomAgreementTemplate();
-                        $new_custom_agreement_template->template_name = mb_ucwords($custom_template['name']);
-                        $new_custom_agreement_template->user_id = auth()->user()->user_id;
-                        $new_custom_agreement_template->data = $agreement_data;
-                        $new_custom_agreement_template->lang_id = $agreement_lang_id;
-                        $new_custom_agreement_template->save();
 
-                        $edit_agreement->custom_template_id = $new_custom_agreement_template->template_id;
-                        $edit_agreement->agreement_type_id = 28; //Сразу превращаем в custom
+                    // Произвольное соглашение, сохранённое как шаблон, сразу становится соглашением по шаблону
+                    if ($template_created) {
+                        $edit_agreement->agreement_type_id = 28;
                     }
                 }
 
@@ -937,30 +923,15 @@ class AgreementController extends Controller
                 $new_agreement->lang = $agreement_lang;
 
                 if(isset($request->custom_template)){
-                    $custom_template = $request->custom_template;
+                    [$template_id, $template_created] = $this->saveAgreementTemplate($request->custom_template, $agreement_data, $agreement_lang_id);
 
-                    if(isset($custom_template['id'])){
-                        $search_template = $this->findOwnAgreementTemplate($custom_template['id'], true);
-
-                        if($custom_template['save'] === true){
-                            $search_template->template_name = mb_ucwords($custom_template['name']);
-                            $search_template->data = $agreement_data;
-                            $search_template->lang_id = $agreement_lang_id;
-                            $search_template->save();
-                        }
-
-                        $new_agreement->custom_template_id = $search_template->template_id;
+                    if ($template_id) {
+                        $new_agreement->custom_template_id = $template_id;
                     }
-                    elseif ($custom_template['save'] === true) {
-                        $new_custom_agreement_template = new CustomAgreementTemplate();
-                        $new_custom_agreement_template->template_name = mb_ucwords($custom_template['name']);
-                        $new_custom_agreement_template->user_id = auth()->user()->user_id;
-                        $new_custom_agreement_template->data = $agreement_data;
-                        $new_custom_agreement_template->lang_id = $agreement_lang_id;
-                        $new_custom_agreement_template->save();
 
-                        $new_agreement->custom_template_id = $new_custom_agreement_template->template_id;
-                        $new_agreement->agreement_type_id = 28; //Сразу превращаем в custom
+                    // Произвольное соглашение, сохранённое как шаблон, сразу становится соглашением по шаблону
+                    if ($template_created) {
+                        $new_agreement->agreement_type_id = 28;
                     }
                 }
 
@@ -1206,6 +1177,93 @@ class AgreementController extends Controller
         ->where('user_id', auth()->user()->user_id);
 
         return $orFail ? $query->firstOrFail() : $query->first();
+    }
+
+    // Шаблон соглашения текущего пользователя, не удалённый (чужие и удалённые не находятся)
+    private function findActiveAgreementTemplate($template_id)
+    {
+        return CustomAgreementTemplate::where('template_id', $template_id)
+        ->where('user_id', auth()->user()->user_id)
+        ->where('status_type_id', 1)
+        ->first();
+    }
+
+    // Переименование шаблона соглашения
+    public function rename_agreement_template(Request $request)
+    {
+        $template = $this->findActiveAgreementTemplate($request->template_id);
+
+        if (!$template) {
+            return response()->json(['message' => __('agreement.agreement_template_not_found')], 404);
+        }
+
+        $validator = Validator::make($request->all(), [
+            'name' => 'required|string|max:255',
+        ], [], [
+            'name' => __('validation.attributes.custom_template.name'),
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json($validator->errors(), 422);
+        }
+
+        $template->template_name = mb_ucwords(strip_tags($request->name));
+        $template->save();
+
+        return response()->json([
+            'template_id' => $template->template_id,
+            'template_name' => $template->template_name,
+        ], 200);
+    }
+
+    // Удаление шаблона соглашения: скрываем из списка (соглашения, созданные по нему, не меняются)
+    public function delete_agreement_template(Request $request)
+    {
+        $template = $this->findActiveAgreementTemplate($request->template_id);
+
+        if (!$template) {
+            return response()->json(['message' => __('agreement.agreement_template_not_found')], 404);
+        }
+
+        $template->status_type_id = 2;
+        $template->save();
+
+        return response()->json(['status' => 'success'], 200);
+    }
+
+    /**
+     * Сохраняет текст соглашения как шаблон пользователя, если он об этом попросил.
+     * Язык шаблона — язык соглашения на момент сохранения.
+     * as_new = true — сохранить как новый шаблон, даже если соглашение основано на существующем;
+     * удалённый шаблон тоже сохраняется как новый.
+     * Возвращает [id шаблона, на котором основано соглашение (или null), создан ли новый шаблон].
+     */
+    private function saveAgreementTemplate($custom_template, $agreement_data, $agreement_lang_id)
+    {
+        $template_id = $custom_template['id'] ?? null;
+        $save = ($custom_template['save'] ?? false) === true;
+        $as_new = ($custom_template['as_new'] ?? false) === true;
+
+        // Чужой шаблон сюда не попадёт: id проверен до сохранения
+        $template = $template_id ? $this->findOwnAgreementTemplate($template_id) : null;
+
+        if (!$save) {
+            return [$template ? $template->template_id : null, false];
+        }
+
+        $created = $as_new || !$template || (int) $template->status_type_id !== 1;
+
+        if ($created) {
+            $template = new CustomAgreementTemplate();
+            $template->user_id = auth()->user()->user_id;
+        }
+
+        $template->template_name = mb_ucwords(strip_tags($custom_template['name']));
+        $template->data = $agreement_data;
+        $template->lang_id = $agreement_lang_id;
+        $template->save();
+
+        return [$template->template_id, $created];
     }
 
     // Правила проверки договора медиации (шаг 3 и финальное сохранение)

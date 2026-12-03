@@ -68,6 +68,8 @@ Route::group([
         Route::group(['middleware' => ['auth:sanctum']], function () {
             Route::get('/get_attributes', [AgreementController::class, 'get_attributes']);
             Route::get('/get_my_templates', [AgreementController::class, 'get_my_templates']);
+            Route::post('/agreement_templates/{template_id}/rename', [AgreementController::class, 'rename_agreement_template']);
+            Route::post('/agreement_templates/{template_id}/delete', [AgreementController::class, 'delete_agreement_template']);
             Route::get('/get_my_contract_templates', [AgreementController::class, 'get_my_contract_templates']);
             Route::post('/contract_templates/{template_id}/rename', [AgreementController::class, 'rename_contract_template']);
             Route::post('/contract_templates/{template_id}/delete', [AgreementController::class, 'delete_contract_template']);
