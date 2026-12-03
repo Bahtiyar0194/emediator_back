@@ -698,6 +698,21 @@ class AgreementService
         return $agreementTree;
     }
 
+    /**
+     * Тип соглашения готов к использованию: у него есть форма на фронте
+     * и шаблон PDF. Неготовые типы не показываются и не сохраняются.
+     */
+    public function agreement_type_ready($agreement_slug, $agreement_type_component)
+    {
+        if (empty($agreement_type_component)) {
+            return false;
+        }
+
+        $view_slug = in_array($agreement_slug, ['arbitary', 'custom']) ? 'arbitary_custom' : $agreement_slug;
+
+        return View::exists('agreements.' . $view_slug);
+    }
+
     private function buildTree($agreement_types, $parent_id = null, $level = 0)
     {
         $tree = [];
@@ -705,6 +720,12 @@ class AgreementService
         foreach ($agreement_types as $agreement_type) {
             if ($agreement_type->parent_id == $parent_id) {
                 $children = $this->buildTree($agreement_types, $agreement_type->agreement_type_id, $level + 1);
+
+                // Конечный тип без формы или шаблона PDF — скрываем; раздел, где ничего не осталось, — тоже
+                if (!$children && !$this->agreement_type_ready($agreement_type->agreement_slug, $agreement_type->agreement_type_component)) {
+                    continue;
+                }
+
                 $tree[] = [
                     'agreement_type_id' => $agreement_type->agreement_type_id,
                     'agreement_slug' => $agreement_type->agreement_slug,

@@ -749,6 +749,13 @@ class AgreementController extends Controller
 
             if(isset($request->agreement_type_id)){
                 $agreement_type = AgreementType::findOrFail($request->agreement_type_id);
+
+                // Тип без формы или шаблона PDF скрыт из списка — и сохранить его нельзя
+                if (!$this->agreementService->agreement_type_ready($agreement_type->agreement_slug, $agreement_type->agreement_type_component)) {
+                    return response()->json([
+                        'agreement_type_id' => [__('agreement.agreement_type_unavailable')]
+                    ], 422);
+                }
             
                 switch ($agreement_type->agreement_slug) {
                     case 'debt_repayment':
@@ -820,6 +827,22 @@ class AgreementController extends Controller
                     default:
                         # code...
                         break;
+                }
+
+                // Текст произвольного соглашения и соглашения по шаблону: хотя бы один пункт, без пустых
+                if (in_array($agreement_type->agreement_slug, ['arbitary', 'custom'])) {
+                    $rules['points'] = [
+                        'required',
+                        'array',
+                        'min:1',
+                        function ($attribute, $value, $fail) {
+                            $empty = $this->findEmptyPoint($value);
+
+                            if ($empty !== null) {
+                                $fail(__('agreement.agreement_point_empty', ['num' => $empty]));
+                            }
+                        },
+                    ];
                 }
 
                 foreach ($agreementRules as $field => $rule) {
