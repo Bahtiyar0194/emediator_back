@@ -85,7 +85,7 @@ Route::group([
     Route::group([
         'prefix' => 'document'
     ], function ($router) {
-        Route::get('/get/{uuid}', [DocumentController::class, 'get_document']);
+        Route::get('/get/{uuid}', [DocumentController::class, 'get_document'])->middleware('throttle:10,1'); // проверка по телефону — 10 попыток в минуту
         Route::get('/get_file/{document}/{type}/{uuid}', [DocumentController::class, 'get_file'])->middleware('throttle:10,1'); // 10 попыток на одну минуту
     });
 });
