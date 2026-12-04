@@ -628,7 +628,7 @@ class AgreementController extends Controller
                     "agreement_parties.$index.data.is_legal" => 'required|boolean',
                     "agreement_parties.$index.first_name" => 'required|string',
                     "agreement_parties.$index.last_name" => 'required|string',
-                    "agreement_parties.$index.iin" => 'required|string|size:12',
+                    "agreement_parties.$index.iin" => ['required', 'string', 'size:12'],
                     "agreement_parties.$index.data.phone" => 'required|regex:/^((?!_).)*$/s',
                     "agreement_parties.$index.data.location.id" => 'required|numeric',
                     "agreement_parties.$index.data.location.street" => 'required|string|between:2,100',
@@ -669,12 +669,33 @@ class AgreementController extends Controller
                         "agreement_parties.$index.data.attorney.date" => 'required|date',
                         "agreement_parties.$index.data.attorney.person.first_name" => 'required|string',
                         "agreement_parties.$index.data.attorney.person.last_name" => 'required|string',
-                        "agreement_parties.$index.data.attorney.person.iin" => 'required|string|size:12',
+                        "agreement_parties.$index.data.attorney.person.iin" => ['required', 'string', 'size:12'],
                         "agreement_parties.$index.data.attorney.person.data.phone" => 'required|regex:/^((?!_).)*$/s',
                         "agreement_parties.$index.data.attorney.person.data.location.id" => 'required|numeric',
                         "agreement_parties.$index.data.attorney.person.data.location.street" => 'required|string|between:2,100',
                         "agreement_parties.$index.data.attorney.person.data.location.house" => 'required',
                     ]);
+                }
+            }
+
+            // Один человек — одна роль: стороны не повторяются, представитель — не сторона
+            $party_iins = $this->partyIins($request['agreement_parties']);
+
+            foreach ($request['agreement_parties'] as $index => $party) {
+                $iin = (string) ($party['iin'] ?? '');
+
+                if ($iin !== '' && $party_iins[$iin] !== $index) {
+                    $rules["agreement_parties.$index.iin"][] = function ($attribute, $value, $fail) use ($party_iins, $iin) {
+                        $fail(__('agreement.party_duplicate', ['num' => $party_iins[$iin] + 1]));
+                    };
+                }
+
+                $attorney_iin = (string) ($party['data']['attorney']['person']['iin'] ?? '');
+
+                if (($party['data']['attorney']['includes'] ?? false) === true && $attorney_iin !== '' && isset($party_iins[$attorney_iin])) {
+                    $rules["agreement_parties.$index.data.attorney.person.iin"][] = function ($attribute, $value, $fail) use ($party_iins, $attorney_iin) {
+                        $fail(__('agreement.attorney_is_party', ['num' => $party_iins[$attorney_iin] + 1]));
+                    };
                 }
             }
 
@@ -692,7 +713,7 @@ class AgreementController extends Controller
         elseif($request->step === 2){
 
             $rules = [
-                'mediator_id' => $this->mediatorRules($signed_contract),
+                'mediator_id' => $this->mediatorRules($signed_contract, $request['agreement_parties'] ?? []),
                 'step' => 'required|numeric',
             ];
 
@@ -739,7 +760,7 @@ class AgreementController extends Controller
             // Договор проверяем повторно: финальный запрос — единственный, который сохраняет данные
             $rules = array_merge($signed_contract ? [] : $this->contractRules(), [
                 // Медиатор проверяется и здесь: финальный запрос — единственный, который сохраняет данные
-                'mediator_id' => $this->mediatorRules($signed_contract),
+                'mediator_id' => $this->mediatorRules($signed_contract, $request['agreement_parties'] ?? []),
                 'agreement_type_id' => 'required|numeric',
                 'agreement_lang' => 'nullable|in:' . implode(',', array_keys(\App\Services\AgreementService::DOCUMENT_LANG_IDS)),
                 'custom_template.name' => "nullable|required_if:custom_template.save,true|string|max:255",
@@ -1141,6 +1162,22 @@ class AgreementController extends Controller
     }
 
     // Медиаторы, которых можно выбрать: активная запись медиатора и активный пользователь
+    // ИИН сторон → номер первой стороны с этим ИИН (с нуля)
+    private function partyIins($parties)
+    {
+        $iins = [];
+
+        foreach ((array) $parties as $index => $party) {
+            $iin = (string) ($party['iin'] ?? '');
+
+            if ($iin !== '' && !isset($iins[$iin])) {
+                $iins[$iin] = $index;
+            }
+        }
+
+        return $iins;
+    }
+
     private function activeMediators()
     {
         return Mediator::join('users', 'mediators.user_id', '=', 'users.user_id')
@@ -1153,12 +1190,29 @@ class AgreementController extends Controller
      * Если договор уже подписан, медиатор в нём зафиксирован (совпадение проверяется
      * в начале save()) — его допускаем, даже если с тех пор он заблокирован.
      */
-    private function mediatorRules($signed_contract)
+    private function mediatorRules($signed_contract, $parties = [])
     {
         return [
             'required',
             'integer',
-            function ($attribute, $value, $fail) use ($signed_contract) {
+            function ($attribute, $value, $fail) use ($signed_contract, $parties) {
+                // Медиатор не может быть стороной соглашения или представителем стороны
+                // Ключи-ИИН PHP хранит как числа — приводим обратно к строкам
+                $iins = array_map('strval', array_keys($this->partyIins($parties)));
+
+                foreach ((array) $parties as $party) {
+                    if (($party['data']['attorney']['includes'] ?? false) === true && !empty($party['data']['attorney']['person']['iin'])) {
+                        $iins[] = (string) $party['data']['attorney']['person']['iin'];
+                    }
+                }
+
+                $mediator_iin = User::where('user_id', $value)->value('iin');
+
+                if ($mediator_iin && in_array((string) $mediator_iin, $iins, true)) {
+                    $fail(__('agreement.mediator_is_party'));
+                    return;
+                }
+
                 if ($signed_contract && (int) $value === (int) $signed_contract->mediator_id) {
                     return;
                 }
