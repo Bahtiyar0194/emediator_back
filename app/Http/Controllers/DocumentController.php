@@ -326,6 +326,7 @@ class DocumentController extends Controller
                 'users.last_name',
                 'users.given_name',
                 'users.iin',
+                'users.data',
                 'agreement_parties.is_mediator',
                 'agreement_parties.sigex_sign_id',
                 'agreement_parties.signed_at',
@@ -350,6 +351,7 @@ class DocumentController extends Controller
                 'users.last_name',
                 'users.given_name',
                 'users.iin',
+                'users.data',
                 'mediation_contract_parties.is_mediator',
                 'mediation_contract_parties.sigex_sign_id',
                 'mediation_contract_parties.signed_at',
@@ -368,9 +370,21 @@ class DocumentController extends Controller
             ->values();
     }
 
+    // ИИН на странице по ссылке — частично: 9801••••1234
+    private function maskIin($iin)
+    {
+        $iin = (string) $iin;
+
+        if (strlen($iin) < 8) {
+            return $iin === '' ? null : $iin;
+        }
+
+        return substr($iin, 0, 4) . '••••' . substr($iin, -4);
+    }
+
     /**
-     * Сторона для страницы: ФИО, ИИН, роль, подпись и представитель (ФИО и ИИН).
-     * Форма как у списка сторон в кабинете (data.attorney.person), чтобы карточка была общей.
+     * Сторона для страницы: ФИО, ИИН (частично), роль, подпись, организация (для юрлица)
+     * и представитель. Форма как у списка сторон в кабинете (data.*), чтобы карточка была общей.
      */
     private function presentParty($party)
     {
@@ -386,8 +400,27 @@ class DocumentController extends Controller
                         'last_name' => $data->person->last_name ?? null,
                         'first_name' => $data->person->first_name ?? null,
                         'given_name' => $data->person->given_name ?? null,
-                        'iin' => $data->person->iin ?? null,
+                        'iin' => $this->maskIin($data->person->iin ?? null),
                     ],
+                ];
+            }
+        }
+
+        // Юрлицо: название и БИН организации (руководитель — ФИО и ИИН стороны)
+        $company = ['is_legal' => false, 'company_name' => null, 'bin' => null];
+
+        if (!empty($party->data) && is_string($party->data)) {
+            try {
+                $userData = json_decode(Crypt::decryptString($party->data));
+            } catch (\Throwable $e) {
+                $userData = null;
+            }
+
+            if ($userData && !empty($userData->is_legal)) {
+                $company = [
+                    'is_legal' => true,
+                    'company_name' => $userData->company_name ?? null,
+                    'bin' => $userData->bin ?? null,
                 ];
             }
         }
@@ -396,11 +429,12 @@ class DocumentController extends Controller
             'last_name' => $party->last_name,
             'first_name' => $party->first_name,
             'given_name' => $party->given_name,
-            'iin' => $party->iin,
+            'iin' => $this->maskIin($party->iin),
+            'iin_masked' => true,
             'is_mediator' => (int) $party->is_mediator,
             'is_signed' => !empty($party->sigex_sign_id),
             'signed_at' => $party->signed_at,
-            'data' => ['attorney' => $attorney],
+            'data' => array_merge($company, ['attorney' => $attorney]),
         ];
     }
 }
