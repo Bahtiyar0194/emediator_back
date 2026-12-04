@@ -35,6 +35,7 @@ Route::group([
         Route::post('/by_token', [AuthController::class, 'by_token']);
 
         Route::group(['middleware' => ['auth:sanctum']], function () {
+            Route::post('/sign_return', [AuthController::class, 'sign_return']);
             Route::get('/me', [AuthController::class, 'me']);
             Route::post('/change_mode/{role_type_id}', [AuthController::class, 'change_mode']);
             Route::post('/change_language/{lang_tag}', [AuthController::class, 'change_language']);

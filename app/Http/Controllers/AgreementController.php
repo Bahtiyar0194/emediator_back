@@ -320,6 +320,17 @@ class AgreementController extends Controller
             });
         }
 
+        // Метка «Ждёт вашей подписи» в строке — те же условия, что у быстрого фильтра
+        $mineInAgreement = DB::table('agreements as nm')->whereColumn('nm.agreement_id', 'agreements.agreement_id')
+        ->whereExists($this->unsignedByMeInAgreement($auth_user->user_id));
+        $mineInContract = DB::table('agreements as nm')->whereColumn('nm.agreement_id', 'agreements.agreement_id')
+        ->whereExists($this->unsignedByMeInContract($auth_user->user_id));
+
+        $agreements->selectRaw(
+            '(exists(' . $mineInAgreement->selectRaw('1')->toSql() . ') or exists(' . $mineInContract->selectRaw('1')->toSql() . ')) as needs_my_signature',
+            array_merge($mineInAgreement->getBindings(), $mineInContract->getBindings())
+        );
+
         $paginator = $agreements->paginate($per_page)->onEachSide(1);
 
         return response()->json(array_merge($paginator->toArray(), [

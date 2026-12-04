@@ -15,6 +15,9 @@ use App\Models\User;
 use App\Models\UserRole;
 use App\Models\Language;
 use App\Models\TempSignToken;
+use App\Models\Agreement;
+use App\Models\MediationContract;
+use Illuminate\Support\Str;
 
 class AuthController extends Controller
 {
@@ -52,13 +55,19 @@ class AuthController extends Controller
             'headers' => ['Content-Type' => 'application/json']
         ]);
 
-        $cryptedData = hash_hmac('sha256', $validated['data'], config('app.key'));
+        $isAuth = $validated['mode'] === 'auth';
+
+        // Вход: ключ — HMAC от nonce. Подпись документа: случайный ключ на каждую попытку —
+        // по нему возврат из приложения eGov (/dashboard?d=) узнаёт свой документ и результат
+        $cryptedData = $isAuth
+            ? hash_hmac('sha256', $validated['data'], config('app.key'))
+            : Str::random(48);
 
         $response = $client->post($api_url, [
             'body' => json_encode([
                 'description' => 'Authentication Emediator.kz',
                 'whenDone' => [
-                    'backUrl' => $validated['mode'] === 'auth' ? env('FRONTEND_URL') . '/auth?t='.$cryptedData : env('FRONTEND_URL') . '/dashboard?d='.$cryptedData
+                    'backUrl' => $isAuth ? env('FRONTEND_URL') . '/auth?t='.$cryptedData : env('FRONTEND_URL') . '/dashboard?d='.$cryptedData
                 ]
             ]),
             'headers' => [
@@ -71,6 +80,11 @@ class AuthController extends Controller
         if(isset($response->signURL)){
             $newTempSignToken = new TempSignToken();
             $newTempSignToken->data = $cryptedData;
+
+            if (!$isAuth) {
+                $newTempSignToken->document_uuid = $validated['data'];
+            }
+
             $newTempSignToken->save();
         }
 
@@ -81,6 +95,11 @@ class AuthController extends Controller
         $qrCode = base64_encode(QrCode::format('png')->size(400)->generate('mobileSign:'.Config::get('constants.sigex_api').'/egovQr/egov/'.$qrId));
 
         $response->qrCode = $qrCode;
+
+        // Подпись документа: ключ попытки — фронтенд передаёт его в sign_qr
+        if (!$isAuth) {
+            $response->return_key = $cryptedData;
+        }
 
         return response()->json($response, 200);
     }
@@ -198,10 +217,9 @@ class AuthController extends Controller
                         return $this->processSigexLogin($sigex, $validated['lang'], true);
                     }
                     else{
-                        return response()->json([
-                            'status' => 'success',
-                            'token' => $signData
-                        ], 200);
+                        // Подпись сохраняем сразу на сервере: вкладка браузера на телефоне
+                        // могла закрыться, пока человек подписывал в приложении eGov
+                        return $this->completeDocumentSign($validated['data'], $signData, $validated['lang'], $request->input('return_key'));
                     }
                 }
                 else{
@@ -222,6 +240,107 @@ class AuthController extends Controller
                 'message' => $e->getMessage(),
             ], 500);
         }
+    }
+
+    /**
+     * Сохранить подпись документа, полученную из приложения eGov.
+     * $uuid — uuid соглашения или договора; результат записывается в попытку (return_key),
+     * чтобы возврат из приложения (/dashboard?d=) показал его.
+     */
+    private function completeDocumentSign($uuid, $signature, $lang, $returnKey)
+    {
+        $agreement = Agreement::where('uuid', $uuid)->first();
+        $mode = 'agreement';
+
+        if (!$agreement) {
+            $contract = MediationContract::where('uuid', $uuid)->first();
+            $agreement = $contract ? Agreement::find($contract->agreement_id) : null;
+            $mode = 'contract';
+        }
+
+        if (!$agreement) {
+            return response()->json(['code' => 4564, 'message' => 'Document not found'], 404);
+        }
+
+        $signRequest = new Request([
+            'mode' => $mode,
+            'lang' => $lang,
+            'signature' => $signature,
+        ]);
+        $signRequest->merge(['uuid' => $agreement->uuid]);
+
+        $response = app(AgreementController::class)->sign($signRequest);
+        $result = $response->getData(true);
+        $signed = $response->getStatusCode() === 200;
+
+        if ($returnKey) {
+            $attempt = TempSignToken::where('data', $returnKey)->first();
+
+            if ($attempt) {
+                $attempt->token = Crypt::encryptString(json_encode([
+                    'status' => $signed ? 'signed' : 'error',
+                    'message' => $signed ? null : ($result['message'] ?? null),
+                ]));
+                $attempt->save();
+            }
+        }
+
+        if (!$signed) {
+            return response()->json($result, $response->getStatusCode());
+        }
+
+        return response()->json([
+            'status' => 'success',
+            'signed' => true,
+            'uuid' => $agreement->uuid,
+            'mode' => $mode,
+        ], 200);
+    }
+
+    /**
+     * Возврат из приложения eGov после подписи документа (/dashboard?d=ключ):
+     * какой документ и чем закончилась подпись (pending — ещё сохраняется).
+     */
+    public function sign_return(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'key' => 'required|string',
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json($validator->errors(), 422);
+        }
+
+        $attempt = TempSignToken::where('data', $request->key)
+        ->whereNotNull('document_uuid')
+        ->where('created_at', '>=', now()->subMinutes(self::TEMP_TOKEN_TTL))
+        ->first();
+
+        if (!$attempt) {
+            return response()->json(['code' => 4800, 'message' => 'Token has expired'], 400);
+        }
+
+        $agreement = Agreement::where('uuid', $attempt->document_uuid)->first();
+        $mode = 'agreement';
+
+        if (!$agreement) {
+            $contract = MediationContract::where('uuid', $attempt->document_uuid)->first();
+            $agreement = $contract ? Agreement::find($contract->agreement_id) : null;
+            $mode = 'contract';
+        }
+
+        if (!$agreement) {
+            return response()->json(['code' => 4564, 'message' => 'Document not found'], 404);
+        }
+
+        $result = $attempt->token ? json_decode(Crypt::decryptString($attempt->token), true) : null;
+
+        return response()->json([
+            'uuid' => $agreement->uuid,
+            'mode' => $mode,
+            'status' => $result['status'] ?? 'pending',
+            'message' => $result['message'] ?? null,
+        ], 200);
     }
 
     public function login(Request $request){
