@@ -45,6 +45,9 @@ use Barryvdh\DomPDF\Facade\Pdf;
 
 class AgreementController extends Controller
 {
+    // Предел числа сторон соглашения (фронтенд показывает тот же)
+    const MAX_PARTIES = 10;
+
     public function __construct(Request $request, LocationService $locationService, AgreementService $agreementService){
         $this->locationService = $locationService;
         $this->agreementService = $agreementService;
@@ -606,6 +609,24 @@ class AgreementController extends Controller
         $rules = [];
 
         if ($request->step === 1) {
+
+            // Не меньше двух сторон и разумный предел — ради читаемости PDF и подписания
+            $rules['agreement_parties'] = [
+                'required',
+                'array',
+                function ($attribute, $value, $fail) {
+                    if (count($value) < 2) {
+                        $fail(__('agreement.parties_min', ['min' => 2]));
+                    } elseif (count($value) > self::MAX_PARTIES) {
+                        $fail(__('agreement.parties_max', ['max' => self::MAX_PARTIES]));
+                    }
+                },
+            ];
+
+            // Дальше перебираем стороны — без массива сторон проверять нечего
+            if (!is_array($request['agreement_parties'])) {
+                return response()->json(Validator::make($request->all(), $rules)->errors(), 422);
+            }
 
             $mediationContractIncludes = false; // Флаг для проверки одной из сторон на медиативный договор
 

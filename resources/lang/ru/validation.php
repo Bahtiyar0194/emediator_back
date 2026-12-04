@@ -307,6 +307,7 @@ return [
         'agreement_lang' => 'Язык соглашения',
         'mediator_id' => 'Медиатор',
         'points' => 'Текст соглашения',
+        'agreement_parties' => 'Стороны соглашения',
 
         'contract_template' => [
             'name' => 'Название шаблона договора',

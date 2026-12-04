@@ -289,6 +289,7 @@ return [
         'agreement_lang' => 'Келісімнің тілі',
         'mediator_id' => 'Медиатор',
         'points' => 'Келісімнің мәтіні',
+        'agreement_parties' => 'Келісім тараптары',
 
         'contract_template' => [
             'name' => 'Шарт үлгісінің атауы',
