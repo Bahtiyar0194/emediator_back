@@ -239,10 +239,11 @@ class AgreementService
         $canvas = $dompdf->getCanvas();
 
         // 2. Используем рабочую для вашей системы функцию page_script
-        $canvas->page_script(function ($pageNumber, $pageCount, $canvas, $fontMetrics) {
+        $page_label = $this->page_label($agreement_lang);
+        $canvas->page_script(function ($pageNumber, $pageCount, $canvas, $fontMetrics) use ($page_label) {
             
             // Формируем текст нумерации
-            $text = "стр. ". $pageNumber . "/" . $pageCount;
+            $text = $page_label . " " . $pageNumber . "/" . $pageCount;
             
             // Используем Helvetica, так как она вшита в ядро Dompdf по умолчанию
             $font = $fontMetrics->getFont("Roboto", "normal");
@@ -408,10 +409,11 @@ class AgreementService
         $canvas = $dompdf->getCanvas();
 
         // 2. Используем рабочую для вашей системы функцию page_script
-        $canvas->page_script(function ($pageNumber, $pageCount, $canvas, $fontMetrics) {
+        $page_label = $this->page_label($contract_lang);
+        $canvas->page_script(function ($pageNumber, $pageCount, $canvas, $fontMetrics) use ($page_label) {
             
             // Формируем текст нумерации
-            $text = "стр. ". $pageNumber . "/" . $pageCount;
+            $text = $page_label . " " . $pageNumber . "/" . $pageCount;
             
             // Используем Helvetica, так как она вшита в ядро Dompdf по умолчанию
             $font = $fontMetrics->getFont("Roboto", "normal");
@@ -576,6 +578,12 @@ class AgreementService
     public function document_lang_id($lang)
     {
         return self::DOCUMENT_LANG_IDS[$this->document_lang($lang)];
+    }
+
+    // Подпись нумерации страниц PDF на языке документа: «стр. 1/3» / «бет 1/3»
+    public function page_label($lang)
+    {
+        return $this->document_lang($lang) === 'kk' ? 'бет' : 'стр.';
     }
 
     // Код языка документа по lang_id (неизвестный — русский)
