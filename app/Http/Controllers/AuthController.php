@@ -18,6 +18,9 @@ use App\Models\TempSignToken;
 
 class AuthController extends Controller
 {
+    // Сколько минут действует ссылка возврата из приложения eGov (/auth?t=...)
+    const TEMP_TOKEN_TTL = 15;
+
     protected $locationService;
 
     public function get_token(Request $request){
@@ -245,20 +248,33 @@ class AuthController extends Controller
         }
 
         $temp_token = TempSignToken::where('data', '=', $request['token'])
+        ->where('created_at', '>=', now()->subMinutes(self::TEMP_TOKEN_TTL))
         ->first();
 
-        if(isset($temp_token)){
-            return response()->json([
-                'status' => 'success',
-                'token' => Crypt::decryptString($temp_token->token)
-            ], 200);
-        }
-        else{
+        if(!isset($temp_token)){
             return response()->json([
                 'code' => 4800,
                 'message' => 'Token has expired',
             ], 400);
         }
+
+        // Подпись из приложения ещё проверяется (sign_qr не закончил) — фронтенд повторит запрос
+        if(empty($temp_token->token)){
+            return response()->json([
+                'code' => 4801,
+                'status' => 'pending',
+            ], 202);
+        }
+
+        $token = Crypt::decryptString($temp_token->token);
+
+        // Ссылка одноразовая: повторно по ней (например, из истории браузера) не войти
+        $temp_token->delete();
+
+        return response()->json([
+            'status' => 'success',
+            'token' => $token
+        ], 200);
     }
 
     public function me(Request $request){
@@ -411,11 +427,15 @@ class AuthController extends Controller
                 }
                 $user->save();
 
-                Auth::login($user);
-
-                if (auth()->user()->status_type_id == 2) {
-                    return response()->json(['auth_failed' => trans('auth.failed')], 401);
+                // Заблокированный аккаунт: не входим и говорим об этом прямо
+                if ((int) $user->status_type_id === 2) {
+                    return response()->json([
+                        'code' => 4570,
+                        'message' => trans('auth.banned', [], $lang),
+                    ], 403);
                 }
+
+                Auth::login($user);
 
                 $token = auth()->user()->createToken('API Token')->plainTextToken;
 
