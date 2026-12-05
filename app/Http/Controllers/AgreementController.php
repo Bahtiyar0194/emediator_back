@@ -39,6 +39,8 @@ use Carbon\Carbon;
 
 use App\Services\LocationService;
 use App\Services\AgreementService;
+use App\Support\PointHtml;
+use App\Exceptions\SigexException;
 
 use Illuminate\Http\Request;
 use Barryvdh\DomPDF\Facade\Pdf;
@@ -194,10 +196,11 @@ class AgreementController extends Controller
     }
 
     public function get_agreements(Request $request) {
-        $language = Language::where('lang_tag', '=', $request->header('Accept-Language'))->first();
+        $language = $this->languageOrDefault($request->header('Accept-Language'));
         $auth_user = auth()->user();
 
-        $per_page = $request->input('per_page', 10);
+        // Размер страницы — в разумных пределах (иначе per_page=100000 выгрузит всю базу)
+        $per_page = max(1, min(100, (int) $request->input('per_page', 10)));
         $sortKey = $request->input('sort_key', 'agreements.created_at');
         $sortDirection = strtolower($request->input('sort_direction', 'desc')) === 'asc' ? 'asc' : 'desc';
 
@@ -254,7 +257,8 @@ class AgreementController extends Controller
             'contract_status_lang.status_type_name as contract_status_name'
         );
 
-        if (!$request->has('show_all_agreements')) {
+        // «Показать все соглашения» — только администраторам; остальным всегда только свои
+        if (!($request->has('show_all_agreements') && $this->isAdmin($auth_user))) {
             $this->scopeMyAgreements($agreements, $auth_user->user_id);
         }
 
@@ -447,7 +451,7 @@ class AgreementController extends Controller
     }
 
     public function get_agreement(Request $request){
-       $language = Language::where('lang_tag', '=', $request->lang)->first();
+        $language = $this->languageOrDefault($request->lang);
 
         $agreement = Agreement::leftJoin('types_of_agreements', 'agreements.agreement_type_id', '=', 'types_of_agreements.agreement_type_id')
         ->leftJoin('types_of_agreements_lang', 'types_of_agreements.agreement_type_id', '=', 'types_of_agreements_lang.agreement_type_id')
@@ -475,6 +479,11 @@ class AgreementController extends Controller
         ->distinct()
         ->firstOrFail();
 
+        // Только участники соглашения или договора, инициатор и администраторы
+        if (!$this->canAccessAgreement(auth()->user(), $agreement)) {
+            return response()->json(['message' => __('agreement.access_denied')], 403);
+        }
+
         $custom_agreement_types = ['arbitary', 'custom'];
 
         if(in_array($agreement->agreement_slug, $custom_agreement_types)){
@@ -494,7 +503,6 @@ class AgreementController extends Controller
             'agreement_parties.user_id',
             'agreement_parties.is_mediator',
             'agreement_parties.sigex_sign_id',
-            'agreement_parties.sigex_sign',
             'agreement_parties.signed_at',
             'agreement_parties.attorney_data'
         )
@@ -538,7 +546,6 @@ class AgreementController extends Controller
             'mediation_contract_parties.user_id',
             'mediation_contract_parties.is_mediator',
             'mediation_contract_parties.sigex_sign_id',
-            'mediation_contract_parties.sigex_sign',
             'mediation_contract_parties.signed_at',
             'mediation_contract_parties.attorney_data',
             'mediation_contract_parties.party_snapshot'
@@ -928,6 +935,18 @@ class AgreementController extends Controller
             })
             ->toArray();
 
+            // HTML пунктов — только разметка редактора: он попадает в PDF как есть
+            if (isset($data['points'])) {
+                $data['points'] = PointHtml::cleanPoints($data['points']);
+            }
+
+            // Всё сохранение — одной транзакцией: при сбое на середине соглашение
+            // не останется без сторон или без договора. Старые файлы договора удаляем после неё.
+            $filesToDelete = [];
+            DB::beginTransaction();
+
+            try {
+
             $custom_agreement_types = ['arbitary', 'custom'];
 
             $agreement_data = Crypt::encryptString(json_encode(in_array($agreement_type->agreement_slug, $custom_agreement_types) ? $data['points'] : $data['agreement_data']));
@@ -1002,13 +1021,9 @@ class AgreementController extends Controller
                 if(isset($edit_agreement)){
                     MediationContract::where('agreement_id', $edit_agreement->agreement_id)
                     ->get()
-                    ->each(function ($contract) {
+                    ->each(function ($contract) use (&$filesToDelete) {
                         foreach (['original', 'signed'] as $type) {
-                            $path = storage_path("app/public/agreements/contracts/{$type}/{$contract->uuid}.pdf");
-
-                            if (File::exists($path)) {
-                                File::delete($path);
-                            }
+                            $filesToDelete[] = storage_path("app/public/agreements/contracts/{$type}/{$contract->uuid}.pdf");
                         }
                     });
 
@@ -1016,7 +1031,7 @@ class AgreementController extends Controller
                 }
 
                 // Данные договора: суммы + отредактированные пункты + выбранный шаблон
-                $contract_points = $request->input('contract_points', []);
+                $contract_points = PointHtml::cleanPoints($request->input('contract_points', []));
                 $contract_lang = $this->agreementService->contract_lang(['lang' => $request->input('contract_lang')]);
 
                 $contract_data = [
@@ -1157,6 +1172,18 @@ class AgreementController extends Controller
 
                 $this->agreementService->create_mediation_contract_file($agreement_id, $language->lang_id, false);
                 $this->agreementService->create_mediation_contract_file($agreement_id, $language->lang_id, true);
+            }
+
+                DB::commit();
+            } catch (\Throwable $e) {
+                DB::rollBack();
+                throw $e;
+            }
+
+            foreach ($filesToDelete as $path) {
+                if (File::exists($path)) {
+                    File::delete($path);
+                }
             }
 
             return response()->json([
@@ -1493,16 +1520,50 @@ class AgreementController extends Controller
         return $template->template_id;
     }
 
+    /**
+     * Подпись документа текущим пользователем (кнопка «Подписать», NCALayer и QR в открытой вкладке).
+     * Подписывать может только сторона документа или её представитель.
+     */
     public function sign(Request $request)
     {
+        $mode = $request->input('mode');
+
+        if (!in_array($mode, ['agreement', 'contract'], true)) {
+            return response()->json(['message' => 'Invalid mode'], 422);
+        }
+
+        $agreement = Agreement::where('uuid', $request->uuid)->first();
+
+        if (!$agreement) {
+            return response()->json(['message' => 'Document not found'], 404);
+        }
+
+        if (!$this->isDocumentSigner(auth()->user(), $agreement, $mode)) {
+            return response()->json(['message' => __('agreement.sign_forbidden')], 403);
+        }
+
+        return $this->signDocument($agreement->uuid, $mode, $request->input('signature'), $request->input('lang'));
+    }
+
+    /**
+     * Сохранить подпись документа: SIGEX, подписи сторон, перегенерация PDF.
+     * Без проверки пользователя — её делает вызывающий (sign) или SIGEX
+     * (подпись из приложения eGov, AuthController::completeDocumentSign: подпись проверяет SIGEX по ИИН сторон).
+     */
+    public function signDocument($uuid, $mode, $signature, $lang)
+    {
+        DB::beginTransaction();
+
         try {
             $apiUrl = Config::get('constants.sigex_api');
 
-            $agreement = Agreement::where('uuid', $request->uuid)->firstOrFail();
+            // Подписи одного соглашения — по очереди: две одновременные первые подписи
+            // иначе создали бы в SIGEX два документа, и один перезаписал бы другой
+            $agreement = Agreement::where('uuid', $uuid)->lockForUpdate()->firstOrFail();
             $contract = MediationContract::where('agreement_id', $agreement->agreement_id)->first();
-            $language = Language::where('lang_tag', $request->lang)->firstOrFail();
+            $language = $this->languageOrDefault($lang);
 
-            [$document, $parties, $model, $type] = $this->resolveContext($request->mode, $agreement, $contract);
+            [$document, $parties, $model, $type] = $this->resolveContext($mode, $agreement, $contract);
 
             // Формируем список уникальных ИИН для настроек Sigex
             $ids = collect($parties)->map(function ($p) {
@@ -1527,7 +1588,7 @@ class AgreementController extends Controller
                 $responseData = $this->sigexRequest('POST', $apiUrl, [
                     'title' => $document->uuid . '.pdf',
                     'signType' => 'cms',
-                    'signature' => $request->signature,
+                    'signature' => $signature,
                     'settings' => $this->buildSettings($ids, count($ids)),
                 ]);
 
@@ -1535,6 +1596,7 @@ class AgreementController extends Controller
                 $filePath = $this->getFilePath($type, $document->uuid);
 
                 if (!File::exists($filePath)) {
+                    DB::rollBack();
                     return response()->json(['status' => 'error', 'message' => 'File not found'], 404);
                 }
 
@@ -1546,7 +1608,7 @@ class AgreementController extends Controller
                 // 📌 Подпись существующего документа
                 $this->sigexRequest('POST', $apiUrl . '/' . $document->sigex_document_id, [
                     'signType' => 'cms',
-                    'signature' => $request->signature,
+                    'signature' => $signature,
                 ]);
             }
 
@@ -1558,23 +1620,50 @@ class AgreementController extends Controller
             // 📌 Регенерация файла (чтобы наложить штампы подписей на PDF)
             $this->generateDocument($type, $agreement, $language);
 
+            DB::commit();
+
             return response()->json([
                 'status' => 'success',
                 'uuid' => $agreement->uuid
             ]);
+        } catch (SigexException $e) {
+            DB::rollBack();
 
-        } catch (\Throwable $e) {
+            // Ответ SIGEX (например, «подпись не того ИИН») — понятен пользователю
             return response()->json([
                 'status' => 'error',
                 'sigex_error' => true,
                 'message' => $e->getMessage()
             ], 400);
+        } catch (\Throwable $e) {
+            DB::rollBack();
+
+            // Внутренние подробности — только в лог
+            Log::error('Agreement sign failed', [
+                'uuid' => $uuid,
+                'mode' => $mode,
+                'error' => $e->getMessage(),
+            ]);
+
+            return response()->json([
+                'status' => 'error',
+                'message' => __('agreement.sign_failed')
+            ], 500);
         }
     }
 
     public function get_cms_file(Request $request){
         $agreement = Agreement::where('uuid', $request->uuid)
         ->firstOrFail();
+
+        if (!in_array($request->type, ['agreement', 'contract'], true)) {
+            return response()->json(['message' => 'Invalid type'], 422);
+        }
+
+        // .cms содержит сам документ — только тем, кто может его видеть
+        if (!$this->canAccessAgreement(auth()->user(), $agreement)) {
+            return response()->json(['message' => __('agreement.access_denied')], 403);
+        }
 
         $contract = MediationContract::where('agreement_id', $agreement->agreement_id)->first();
 
@@ -1612,6 +1701,77 @@ class AgreementController extends Controller
                 'Content-Type' => 'application/pkcs7-mime'
             ]);
         }
+
+        // Документ ещё никто не подписал — в SIGEX его нет
+        return response()->json(['message' => __('agreement.cms_not_ready')], 404);
+    }
+
+    /* ---------- Доступ ---------- */
+
+    // Язык по коду; неизвестный или пустой — русский (иначе ->lang_id у null и ошибка 500)
+    private function languageOrDefault($tag)
+    {
+        return Language::where('lang_tag', '=', $tag)->first()
+            ?? Language::where('lang_tag', '=', 'ru')->first();
+    }
+
+    private function isAdmin($user)
+    {
+        return $user && $user->hasRole(['super_admin', 'admin']);
+    }
+
+    // Видеть соглашение: администратор, инициатор, сторона или представитель стороны соглашения или договора
+    private function canAccessAgreement($user, $agreement)
+    {
+        if (!$user) {
+            return false;
+        }
+
+        if ($this->isAdmin($user) || (int) $agreement->initiator_id === (int) $user->user_id) {
+            return true;
+        }
+
+        $userId = $user->user_id;
+
+        $inAgreement = AgreementParty::where('agreement_id', $agreement->agreement_id)
+            ->where(function ($query) use ($userId) {
+                $query->where('user_id', $userId)->orWhere('representative_id', $userId);
+            })
+            ->exists();
+
+        if ($inAgreement) {
+            return true;
+        }
+
+        return MediationContractParty::join('mediation_contracts as access_mc', 'mediation_contract_parties.mediation_contract_id', '=', 'access_mc.mediation_contract_id')
+            ->where('access_mc.agreement_id', $agreement->agreement_id)
+            ->where(function ($query) use ($userId) {
+                $query->where('mediation_contract_parties.user_id', $userId)
+                    ->orWhere('mediation_contract_parties.representative_id', $userId);
+            })
+            ->exists();
+    }
+
+    // Подписывать документ: сторона этого документа (соглашения или договора) или её представитель
+    private function isDocumentSigner($user, $agreement, $mode)
+    {
+        if (!$user) {
+            return false;
+        }
+
+        $userId = $user->user_id;
+        $ownParty = function ($query) use ($userId) {
+            $query->where('user_id', $userId)->orWhere('representative_id', $userId);
+        };
+
+        if ($mode === 'agreement') {
+            return AgreementParty::where('agreement_id', $agreement->agreement_id)->where($ownParty)->exists();
+        }
+
+        $contract = MediationContract::where('agreement_id', $agreement->agreement_id)->first();
+
+        return $contract
+            && MediationContractParty::where('mediation_contract_id', $contract->mediation_contract_id)->where($ownParty)->exists();
     }
 
     private function resolveContext($mode, $agreement, $contract)
@@ -1696,15 +1856,16 @@ class AgreementController extends Controller
         if (!$response->successful() || isset($json['message'])) {
             
             // 📝 Записываем подробности в лог
+            // В лог — без самих подписей и данных документа: только что именно отправляли
             Log::error('Sigex Request Failed', [
                 'url'     => $url,
                 'method'  => $method,
                 'status'  => $response->status(), // HTTP код ответа (400, 404, 500 и т.д.)
-                'payload' => $data,                // Что мы отправляли
+                'fields'  => array_keys($data),
                 'response'=> $json                 // Что ответил Sigex (там будет точная причина)
             ]);
 
-            throw new \Exception($json['message'] ?? 'Sigex error');
+            throw new SigexException($json['message'] ?? 'Sigex error');
         }
 
         return $json;
@@ -1723,7 +1884,7 @@ class AgreementController extends Controller
         $json = $response->json();
 
         if (!$response->successful() || isset($json['message'])) {
-            throw new \Exception($json['message'] ?? 'Upload error');
+            throw new SigexException($json['message'] ?? 'Upload error');
         }
     }
 

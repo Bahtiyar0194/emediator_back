@@ -16,6 +16,14 @@ class Kernel extends ConsoleKernel
     protected function schedule(Schedule $schedule)
     {
         // $schedule->command('inspire')->hourly();
+
+        // Истёкшие токены входа (sanctum.expiration) — удаляем раз в сутки
+        $schedule->command('sanctum:prune-expired --hours=24')->daily();
+
+        // Попытки входа и подписи через QR (temp_sign_tokens) действуют 15 минут — старше суток не нужны
+        $schedule->call(function () {
+            \App\Models\TempSignToken::where('created_at', '<', now()->subDay())->delete();
+        })->daily();
     }
 
     /**

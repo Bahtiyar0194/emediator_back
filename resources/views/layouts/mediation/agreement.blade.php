@@ -7,7 +7,7 @@
 
         @foreach($points as $key => $point)
             <li>
-                {!! $point->content !!}
+                {!! \App\Support\PointHtml::clean($point->content) !!}
             </li>
         @endforeach
     </ol>

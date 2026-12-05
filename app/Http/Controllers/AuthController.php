@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers;
 use Illuminate\Support\Facades\Http;
-use GuzzleHttp\Client;
 use Illuminate\Http\Request;
 use Config;
 use Validator;
@@ -18,6 +17,11 @@ use App\Models\TempSignToken;
 use App\Models\Agreement;
 use App\Models\MediationContract;
 use Illuminate\Support\Str;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\File;
+use Illuminate\Database\QueryException;
+use App\Models\AgreementParty;
+use App\Models\MediationContractParty;
 
 class AuthController extends Controller
 {
@@ -27,35 +31,32 @@ class AuthController extends Controller
     protected $locationService;
 
     public function get_token(Request $request){
-        $api_url = Config::get('constants.sigex_api').'/auth';
+        try {
+            $response = Http::acceptJson()->timeout(20)->post(Config::get('constants.sigex_api').'/auth', (object) []);
+        } catch (\Throwable $e) {
+            return $this->sigexUnavailable('get_token', $e);
+        }
 
-        $client = new Client([
-            'headers' => ['Content-Type' => 'application/json']
-        ]);
+        if (!$response->successful() || !$response->json('nonce')) {
+            return $this->sigexUnavailable('get_token', null, $response->status());
+        }
 
-        $response = $client->post($api_url,
-            ['body' => '{}']
-        )->getBody()->getContents();
-
-        $response = json_decode($response);
-
-        return response()->json($response, 200);
+        return response()->json(['nonce' => $response->json('nonce')], 200);
     }
 
     public function get_qr(Request $request){
         // 1. Валидация входных данных
         $validated = $request->validate([
-            'data' => 'required|string',
-            'mode' => 'required|string' // auth or sign
-        ]);
-
-        $api_url = Config::get('constants.sigex_api').'/egovQr';
-
-        $client = new Client([
-            'headers' => ['Content-Type' => 'application/json']
+            'data' => 'required|string|max:255',
+            'mode' => 'required|in:auth,sign',
         ]);
 
         $isAuth = $validated['mode'] === 'auth';
+
+        // Подпись документа — только вошедшая сторона этого документа (или её представитель)
+        if (!$isAuth && !$this->isDocumentSignerByUuid(auth('sanctum')->user(), $validated['data'])) {
+            return response()->json(['code' => 4571, 'message' => __('agreement.sign_forbidden')], 403);
+        }
 
         // Вход: ключ — HMAC от nonce. Подпись документа: случайный ключ на каждую попытку —
         // по нему возврат из приложения eGov (/dashboard?d=) узнаёт свой документ и результат
@@ -63,42 +64,40 @@ class AuthController extends Controller
             ? hash_hmac('sha256', $validated['data'], config('app.key'))
             : Str::random(48);
 
-        $response = $client->post($api_url, [
-            'body' => json_encode([
+        try {
+            $sigex = Http::acceptJson()->timeout(20)->post(Config::get('constants.sigex_api').'/egovQr', [
                 'description' => 'Authentication Emediator.kz',
                 'whenDone' => [
                     'backUrl' => $isAuth ? env('FRONTEND_URL') . '/auth?t='.$cryptedData : env('FRONTEND_URL') . '/dashboard?d='.$cryptedData
                 ]
-            ]),
-            'headers' => [
-                'Content-Type' => 'application/json'
-            ]
-        ])->getBody()->getContents();
-
-        $response = json_decode($response);
-
-        if(isset($response->signURL)){
-            $newTempSignToken = new TempSignToken();
-            $newTempSignToken->data = $cryptedData;
-
-            if (!$isAuth) {
-                $newTempSignToken->document_uuid = $validated['data'];
-            }
-
-            $newTempSignToken->save();
+            ]);
+        } catch (\Throwable $e) {
+            return $this->sigexUnavailable('get_qr', $e);
         }
 
-        $qrId = str_replace('https://sigex.kz/api/egovQr/', '', $response->signURL);
+        $response = $sigex->json();
 
-        //Generates a QrCode with an image centered in the middle.  The inserted image takes up 30% of the QrCode.
-        //$qrCode = base64_encode(QrCode::format('png')->size(400)->merge('https://i.pinimg.com/originals/5b/2d/bb/5b2dbbc4c2f3b7db7cad60cd89997e30.png', .2, true)->generate('mobileSign:'.Config::get('constants.sigex_api').'/egovQr/egov/'.$qrId));
-        $qrCode = base64_encode(QrCode::format('png')->size(400)->generate('mobileSign:'.Config::get('constants.sigex_api').'/egovQr/egov/'.$qrId));
+        // Без signURL продолжать нечего (раньше — ошибка 500 на $response->signURL)
+        if (!$sigex->successful() || empty($response['signURL']) || !$this->isSigexQrUrl($response['signURL'])) {
+            return $this->sigexUnavailable('get_qr', null, $sigex->status());
+        }
 
-        $response->qrCode = $qrCode;
+        $newTempSignToken = new TempSignToken();
+        $newTempSignToken->data = $cryptedData;
 
-        // Подпись документа: ключ попытки — фронтенд передаёт его в sign_qr
         if (!$isAuth) {
-            $response->return_key = $cryptedData;
+            $newTempSignToken->document_uuid = $validated['data'];
+        }
+
+        $newTempSignToken->save();
+
+        $qrId = substr($response['signURL'], strlen($this->sigexQrBase()));
+
+        $response['qrCode'] = base64_encode(QrCode::format('png')->size(400)->generate('mobileSign:'.Config::get('constants.sigex_api').'/egovQr/egov/'.$qrId));
+
+        // Подпись документа: ключ попытки — фронтенд передаёт его в send_qr и sign_qr
+        if (!$isAuth) {
+            $response['return_key'] = $cryptedData;
         }
 
         return response()->json($response, 200);
@@ -108,75 +107,86 @@ class AuthController extends Controller
         // 1. Валидация входных данных
         $validated = $request->validate([
             'url'  => 'required|url',
-            'data' => 'required|string',
-            'title' => 'required|array'
+            'data' => 'nullable|string',
+            'return_key' => 'nullable|string|max:64',
+            'title' => 'required|array',
+            'title.nameEn' => 'nullable|string|max:255',
+            'title.nameRu' => 'nullable|string|max:255',
+            'title.nameKz' => 'nullable|string|max:255',
         ]);
 
+        // Только адреса SIGEX: иначе сервер ходил бы по любому адресу из запроса (SSRF)
+        if (!$this->isSigexQrUrl($validated['url'])) {
+            return response()->json(['code' => 4565, 'message' => 'Invalid sign URL'], 422);
+        }
+
+        // Что подписывать: при входе — nonce из запроса; при подписи документа —
+        // PDF с сервера по попытке (return_key), а не файл, присланный браузером
+        if ($request->filled('return_key')) {
+            $document = $this->documentForAttempt($validated['return_key'], auth('sanctum')->user());
+
+            if (!$document) {
+                return response()->json(['code' => 4571, 'message' => __('agreement.sign_forbidden')], 403);
+            }
+
+            $fileData = $document;
+        } elseif ($request->filled('data')) {
+            $fileData = $validated['data'];
+        } else {
+            return response()->json(['code' => 4566, 'message' => 'Nothing to sign'], 422);
+        }
+
         try {
-            // 2. Отправка POST запроса через HTTP Client Laravel
-            $response = Http::acceptJson()->post($validated['url'], [
+            // 2. Отправка POST запроса через HTTP Client Laravel (запрос ждёт, пока телефон отсканирует код)
+            $response = Http::acceptJson()->timeout(300)->post($validated['url'], [
                 'signMethod'      => 'CMS_SIGN_ONLY',
                 'documentsToSign' => [
                     [
                         'id'     => 1,
-                        'nameEn' => $validated['title']['nameEn'],
-                        'nameRu' => $validated['title']['nameRu'],
-                        'nameKz' => $validated['title']['nameKz'],
+                        'nameEn' => $validated['title']['nameEn'] ?? '',
+                        'nameRu' => $validated['title']['nameRu'] ?? '',
+                        'nameKz' => $validated['title']['nameKz'] ?? '',
                         'document' => [
                             'file' => [
-                                'data' => $validated['data'],
+                                'data' => $fileData,
                                 'mime' => '@file/pdf',
                             ],
                         ],
                     ],
                 ],
             ]);
-
-            // info('POST', [
-            //     'nonce' => $validated['data'],
-            //     'url' => $validated['url']
-            // ]);
-
-            // 3. Проверка успешности ответа и наличия signURL
-            if ($response->successful()) {
-                $responseData = $response->json();
-
-                if (isset($responseData['signURL'])) {
-                    return response()->json([
-                        'status' => 'success',
-                        'url' => $responseData['signURL']
-                    ], 200);
-                }
-
-                return response()->json([
-                    'code' => 4558,
-                    'message' => json_encode($responseData),
-                ], 400);
-            }
-
-            // Ошибка на стороне внешнего сервиса (4xx / 5xx)
-            return response()->json([
-                'code' => 4562,
-                'message' => $response->json('message') ?? $response->body(),
-            ], $response->status());
-
-        } catch (\Exception $e) {
+        } catch (\Throwable $e) {
             // Ошибка соединения / таймаут
-            return response()->json([
-                'code' => 4560,
-                'message' => $e->getMessage(),
-            ], 500);
+            return $this->sigexUnavailable('send_qr', $e, null, 4560);
         }
+
+        $signURL = $response->json('signURL');
+
+        // 3. Проверка ответа: signURL тоже должен вести на SIGEX
+        if ($response->successful() && $signURL && $this->isSigexQrUrl($signURL)) {
+            return response()->json([
+                'status' => 'success',
+                'url' => $signURL
+            ], 200);
+        }
+
+        // Сырой ответ стороннего сервиса клиенту не отдаём — только в лог
+        return $this->sigexUnavailable('send_qr', null, $response->status(), 4562);
     }
 
     public function sign_qr(Request $request){
         // 1. Валидация входных данных
         $validated = $request->validate([
             'url'  => 'required|url',
-            'data' => 'required|string', // nonce если auth
-            'lang' => 'required|string',
-            'mode' => 'required|string' // auth or sign
+            'data' => 'required|string|max:255', // nonce если auth, uuid документа если sign
+            'lang' => 'required|string|max:5',
+            'mode' => 'required|in:auth,sign'
         ]);
+
+        // Только адреса SIGEX (см. send_qr)
+        if (!$this->isSigexQrUrl($validated['url'])) {
+            return response()->json(['code' => 4565, 'message' => 'Invalid sign URL'], 422);
+        }
 
         $cryptedData = hash_hmac('sha256', $validated['data'], config('app.key'));
 
@@ -191,8 +201,8 @@ class AuthController extends Controller
         }
 
         try {
-            // Выполняем GET-запрос к signURL
-            $response = Http::acceptJson()->get($validated['url']);
+            // Выполняем GET-запрос к signURL (ждёт, пока человек подпишет в приложении)
+            $response = Http::acceptJson()->timeout(300)->get($validated['url']);
 
             // info('GET', [
             //     'data' => $validated['data'],
@@ -230,15 +240,11 @@ class AuthController extends Controller
                 }
             }
 
-            return response()->json([
-                'message' => $response->json('message') ?? $response->body(),
-            ], $response->status());
+            // Сырой ответ стороннего сервиса клиенту не отдаём — только в лог
+            return $this->sigexUnavailable('sign_qr', null, $response->status(), 4561);
 
-        } catch (\Exception $e) {
-            return response()->json([
-                'code' => 4561,
-                'message' => $e->getMessage(),
-            ], 500);
+        } catch (\Throwable $e) {
+            return $this->sigexUnavailable('sign_qr', $e, null, 4561);
         }
     }
 
@@ -262,14 +268,8 @@ class AuthController extends Controller
             return response()->json(['code' => 4564, 'message' => 'Document not found'], 404);
         }
 
-        $signRequest = new Request([
-            'mode' => $mode,
-            'lang' => $lang,
-            'signature' => $signature,
-        ]);
-        $signRequest->merge(['uuid' => $agreement->uuid]);
-
-        $response = app(AgreementController::class)->sign($signRequest);
+        // Пользователь здесь не вошёл (запрос от страницы ожидания QR) — подпись проверяет SIGEX по ИИН сторон
+        $response = app(AgreementController::class)->signDocument($agreement->uuid, $mode, $signature, $lang);
         $result = $response->getData(true);
         $signed = $response->getStatusCode() === 200;
 
@@ -405,7 +405,8 @@ class AuthController extends Controller
             }
         }
 
-        $language = Language::where('lang_id', '=', $user->lang_id)->first();
+        $language = Language::where('lang_id', '=', $user->lang_id)->first()
+            ?? Language::where('lang_tag', '=', 'ru')->first();
 
         $roles = UserRole::leftJoin('types_of_user_roles', 'users_roles.role_type_id', '=', 'types_of_user_roles.role_type_id')
             ->leftJoin('types_of_user_roles_lang', 'types_of_user_roles.role_type_id', '=', 'types_of_user_roles_lang.role_type_id')
@@ -460,6 +461,10 @@ class AuthController extends Controller
 
         $language = Language::where('lang_tag', '=', $request->lang_tag)->first();
 
+        if (!$language) {
+            return response()->json(['message' => 'Unknown language'], 422);
+        }
+
         $findUser = User::find($user->user_id);
         $findUser->lang_id = $language->lang_id;
         $findUser->save();
@@ -474,128 +479,209 @@ class AuthController extends Controller
 
     // Общая чистая логика авторизации Sigex (принимает обычные массивы/строки)
     private function processSigexLogin(array $sigexData, string $lang, $temp_token){
-        $language = Language::where('lang_tag', '=', $lang)->first();
-        $apiUrl = Config::get('constants.sigex_api') . '/auth';
+        $language = Language::where('lang_tag', '=', $lang)->first()
+            ?? Language::where('lang_tag', '=', 'ru')->first();
 
-        $response = Http::withHeaders([
-            'Content-Type' => 'application/json',
-        ])->post($apiUrl, $sigexData);
-        
+        try {
+            $response = Http::acceptJson()->timeout(30)->post(Config::get('constants.sigex_api') . '/auth', $sigexData);
+        } catch (\Throwable $e) {
+            return $this->sigexUnavailable('login', $e);
+        }
 
+        // Подпись не принята: ответ SIGEX — в лог, клиенту — код (страница входа покажет понятный текст)
         if (!$response->successful()) {
+            Log::warning('Sigex auth rejected', ['status' => $response->status(), 'response' => $response->json()]);
+
             return response()->json([
                 'code' => 4556,
-                'message' => $response->json()
+                'message' => $response->json('message')
             ], 400);
         }
 
         $responseData = $response->object();
 
-        if (!isset($responseData->userId)) {
+        if (!isset($responseData->userId) || !isset($responseData->subject)) {
             return response()->json([
-                'code' => 4557,
-                'message' => $response->json(),
+                'code' => isset($responseData->userId) ? 4559 : 4557,
+                'message' => 'Subject not found',
             ], 400);
         }
 
         $cleanIin = str_replace("IIN", "", $responseData->userId);
+        $subject = explode(",", $responseData->subject);
+
         $user = User::where('iin', '=', $cleanIin)->first();
 
-        if (isset($responseData->subject)) {
-            $subject = explode(",", $responseData->subject);
-
-            if (! $user) {
+        if (!$user) {
+            try {
                 $user = new User();
                 $this->parseSubjectToUser($subject, $user);
-
                 $user->iin = $cleanIin;
-                if (isset($responseData->businessId)) {
-                    $user->bin = str_replace("BIN", "", $responseData->businessId);
-                }
-                $user->lang_id = $language->lang_id ?? 1;
+                $user->bin = isset($responseData->businessId) ? str_replace("BIN", "", $responseData->businessId) : null;
+                $user->lang_id = $language->lang_id;
                 $user->save();
 
                 $newUserRole = new UserRole();
                 $newUserRole->user_id = $user->user_id;
                 $newUserRole->role_type_id = 4;
                 $newUserRole->save();
+            } catch (QueryException $e) {
+                // Первый вход одновременно с двух устройств: пользователя уже создал параллельный запрос
+                $user = User::where('iin', '=', $cleanIin)->first();
 
-                $token = $user->createToken('API Token')->plainTextToken;
-
-                if($temp_token === true){
-
-                    $cryptedData = hash_hmac('sha256', $sigexData['nonce'], config('app.key'));
-
-                    $findTempSignToken = TempSignToken::where('data', '=', $cryptedData)
-                    ->first();
-
-                    if(isset($findTempSignToken)){
-                        $findTempSignToken->token = Crypt::encryptString($token);
-                        $findTempSignToken->save();
-                    }
+                if (!$user) {
+                    throw $e;
                 }
+            }
+        } else {
+            // ФИО и БИН — из сертификата этого входа (БИН есть только у входа через eGov Business)
+            $this->parseSubjectToUser($subject, $user);
+            $user->bin = isset($responseData->businessId) ? str_replace("BIN", "", $responseData->businessId) : null;
+            $user->save();
+        }
 
-                return response()->json([
-                    'token' => $token
-                ], 200);
-            } else {
-                $this->parseSubjectToUser($subject, $user);
+        // Заблокированный аккаунт: не входим и говорим об этом прямо
+        if ((int) $user->status_type_id === 2) {
+            return response()->json([
+                'code' => 4570,
+                'message' => trans('auth.banned', [], $lang),
+            ], 403);
+        }
 
-                if (isset($responseData->businessId)) {
-                    $user->bin = str_replace("BIN", "", $responseData->businessId);
-                }
-                $user->save();
+        $token = $user->createToken('API Token')->plainTextToken;
 
-                // Заблокированный аккаунт: не входим и говорим об этом прямо
-                if ((int) $user->status_type_id === 2) {
-                    return response()->json([
-                        'code' => 4570,
-                        'message' => trans('auth.banned', [], $lang),
-                    ], 403);
-                }
+        // Вход по QR: токен ждёт возврата из приложения eGov (/auth?t=…, by_token)
+        if ($temp_token === true) {
+            $findTempSignToken = TempSignToken::where('data', '=', hash_hmac('sha256', $sigexData['nonce'], config('app.key')))->first();
 
-                Auth::login($user);
-
-                $token = auth()->user()->createToken('API Token')->plainTextToken;
-
-                if($temp_token === true){
-
-                    $cryptedData = hash_hmac('sha256', $sigexData['nonce'], config('app.key'));
-
-                    $findTempSignToken = TempSignToken::where('data', '=', $cryptedData)
-                    ->first();
-
-                    if(isset($findTempSignToken)){
-                        $findTempSignToken->token = Crypt::encryptString($token);
-                        $findTempSignToken->save();
-                    }
-                }
-
-                return response()->json([
-                    'token' => $token
-                ], 200);
+            if ($findTempSignToken) {
+                $findTempSignToken->token = Crypt::encryptString($token);
+                $findTempSignToken->save();
             }
         }
 
         return response()->json([
-            'code' => 4559,
-            'message' => 'Subject not found'
-        ], 400);
+            'token' => $token
+        ], 200);
     }
 
-    // Вспомогательный метод парсинга CN и GIVENNAME
+    /* ---------- SIGEX: адреса, ошибки, документ попытки ---------- */
+
+    // Адрес QR-подписи SIGEX: https://sigex.kz/api/egovQr/
+    private function sigexQrBase()
+    {
+        return rtrim(Config::get('constants.sigex_api'), '/') . '/egovQr/';
+    }
+
+    // Запросы send_qr / sign_qr — только на SIGEX (хост и путь), без логинов, портов и «..»
+    private function isSigexQrUrl($url)
+    {
+        if (!is_string($url) || strpos($url, $this->sigexQrBase()) !== 0) {
+            return false;
+        }
+
+        $parts = parse_url($url);
+        $base = parse_url($this->sigexQrBase());
+
+        return $parts !== false
+            && ($parts['scheme'] ?? '') === 'https'
+            && ($parts['host'] ?? '') === ($base['host'] ?? '')
+            && !isset($parts['user']) && !isset($parts['pass']) && !isset($parts['port'])
+            && strpos($parts['path'] ?? '', '..') === false;
+    }
+
+    // SIGEX недоступен или ответил неожиданно: подробности — в лог, клиенту — код и общий текст
+    private function sigexUnavailable($action, $exception = null, $status = null, $code = 4560)
+    {
+        Log::error('Sigex request failed', [
+            'action' => $action,
+            'status' => $status,
+            'error' => $exception ? $exception->getMessage() : null,
+        ]);
+
+        return response()->json([
+            'code' => $code,
+            'message' => __('agreement.sigex_unavailable'),
+        ], 502);
+    }
+
+    // Сторона документа (соглашения или договора по его uuid) или её представитель
+    private function isDocumentSignerByUuid($user, $uuid)
+    {
+        if (!$user) {
+            return false;
+        }
+
+        $userId = $user->user_id;
+        $ownParty = function ($query) use ($userId) {
+            $query->where('user_id', $userId)->orWhere('representative_id', $userId);
+        };
+
+        $agreement = Agreement::where('uuid', $uuid)->first();
+
+        if ($agreement) {
+            return AgreementParty::where('agreement_id', $agreement->agreement_id)->where($ownParty)->exists();
+        }
+
+        $contract = MediationContract::where('uuid', $uuid)->first();
+
+        return $contract
+            && MediationContractParty::where('mediation_contract_id', $contract->mediation_contract_id)->where($ownParty)->exists();
+    }
+
+    // PDF документа попытки подписи (base64) — если попытка свежая, а пользователь — его сторона
+    private function documentForAttempt($returnKey, $user)
+    {
+        $attempt = TempSignToken::where('data', $returnKey)
+            ->whereNotNull('document_uuid')
+            ->where('created_at', '>=', now()->subMinutes(self::TEMP_TOKEN_TTL))
+            ->first();
+
+        if (!$attempt || !$this->isDocumentSignerByUuid($user, $attempt->document_uuid)) {
+            return null;
+        }
+
+        $uuid = $attempt->document_uuid;
+        $path = Agreement::where('uuid', $uuid)->exists()
+            ? storage_path("app/public/agreements/original/{$uuid}.pdf")
+            : storage_path("app/public/agreements/contracts/original/{$uuid}.pdf");
+
+        return File::exists($path) ? base64_encode(File::get($path)) : null;
+    }
+
+    // ФИО из сертификата: SURNAME — фамилия (может быть из нескольких слов),
+    // CN — «ФАМИЛИЯ ИМЯ», GIVENNAME — отчество. Без SURNAME — фамилия = первое слово CN
     private function parseSubjectToUser(array $subject, User $user): void
     {
-        foreach ($subject as $item) {
-            if (strpos($item, 'CN=') !== false) {
-                $cn = explode(' ', str_replace('CN=', '', $item));
-                $user->first_name = mb_ucwords($cn[1] ?? '');
-                $user->last_name = mb_ucwords($cn[0] ?? '');
-            }
+        $fields = [];
 
-            if (strpos($item, 'GIVENNAME=') !== false) {
-                $user->given_name = mb_ucwords(str_replace('GIVENNAME=', '', $item));
+        foreach ($subject as $item) {
+            $pair = explode('=', trim($item), 2);
+
+            if (count($pair) === 2) {
+                $fields[strtoupper(trim($pair[0]))] = trim($pair[1]);
             }
+        }
+
+        $cn = preg_replace('/\s+/u', ' ', $fields['CN'] ?? '');
+        $surname = $fields['SURNAME'] ?? null;
+
+        if ($surname && mb_stripos($cn, $surname) === 0) {
+            $lastName = $surname;
+            $firstName = trim(mb_substr($cn, mb_strlen($surname)));
+        } else {
+            $words = explode(' ', $cn);
+            $lastName = $words[0] ?? '';
+            $firstName = trim(implode(' ', array_slice($words, 1)));
+        }
+
+        if ($lastName !== '' || $firstName !== '') {
+            $user->last_name = mb_ucwords($lastName);
+            $user->first_name = mb_ucwords($firstName);
+        }
+
+        if (isset($fields['GIVENNAME'])) {
+            $user->given_name = mb_ucwords($fields['GIVENNAME']);
         }
     }
 }

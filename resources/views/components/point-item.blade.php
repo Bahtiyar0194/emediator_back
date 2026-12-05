@@ -3,7 +3,7 @@
         {!! preg_replace(
             ['/^<p>(.*?)<\/p>/is', '/<table[^>]*>/is'], 
             ['$1', '<table class="bordered" style="margin-top: 10px">'], 
-            $point->content, 
+            \App\Support\PointHtml::clean($point->content), 
             1
         ) !!}
 

@@ -27,12 +27,16 @@ Route::group([
     Route::group([
         'prefix' => 'auth'
     ], function ($router) {
-        Route::post('/get_token', [AuthController::class, 'get_token']);
-        Route::post('/get_qr', [AuthController::class, 'get_qr']);
-        Route::post('/send_qr', [AuthController::class, 'send_qr']);
-        Route::post('/sign_qr', [AuthController::class, 'sign_qr']);
-        Route::post('/login', [AuthController::class, 'login']);
-        Route::post('/by_token', [AuthController::class, 'by_token']);
+        // Вход и подпись через SIGEX: ограничение частоты с одного IP (каждый вызов — запрос к SIGEX
+        // и строка в temp_sign_tokens). by_token опрашивается раз в 1,5 с — ему лимит выше
+        Route::middleware('throttle:30,1')->group(function () {
+            Route::post('/get_token', [AuthController::class, 'get_token']);
+            Route::post('/get_qr', [AuthController::class, 'get_qr']);
+            Route::post('/send_qr', [AuthController::class, 'send_qr']);
+            Route::post('/sign_qr', [AuthController::class, 'sign_qr']);
+            Route::post('/login', [AuthController::class, 'login']);
+        });
+        Route::post('/by_token', [AuthController::class, 'by_token'])->middleware('throttle:60,1');
 
         Route::group(['middleware' => ['auth:sanctum']], function () {
             Route::post('/sign_return', [AuthController::class, 'sign_return']);
@@ -77,7 +81,6 @@ Route::group([
             Route::post('/get', [AgreementController::class, 'get_agreements']);
             Route::post('/save', [AgreementController::class, 'save']);
             Route::post('/sign/{uuid}', [AgreementController::class, 'sign']);
-            Route::get('/sign/verify/{uuid}', [AgreementController::class, 'sign_verify']);
             Route::post('/get/{uuid}', [AgreementController::class, 'get_agreement']);
             Route::get('/cms/{type}/{uuid}', [AgreementController::class, 'get_cms_file']);
         });
