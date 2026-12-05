@@ -32,7 +32,10 @@ class AuthController extends Controller
 
     public function get_token(Request $request){
         try {
-            $response = Http::acceptJson()->timeout(20)->post(Config::get('constants.sigex_api').'/auth', (object) []);
+            // Тело — пустой JSON-объект {} (post() в Laravel 8 принимает только массив, а [] ушёл бы как [])
+            $response = Http::acceptJson()->timeout(20)
+                ->withBody('{}', 'application/json')
+                ->post(Config::get('constants.sigex_api').'/auth');
         } catch (\Throwable $e) {
             return $this->sigexUnavailable('get_token', $e);
         }
