@@ -248,7 +248,11 @@ class DocumentController extends Controller
             return $isParty || $document->initiator_id === $authUser->user_id;
         }
 
-        return MediationContractParty::where('mediation_contract_id', $document->mediation_contract_id)
+        // Договор: его стороны и медиатор, а также инициатор соглашения — он заполнял договор в мастере
+        $isInitiator = (int) Agreement::where('agreement_id', $document->agreement_id)
+            ->value('initiator_id') === (int) $authUser->user_id;
+
+        return $isInitiator || MediationContractParty::where('mediation_contract_id', $document->mediation_contract_id)
             ->where(function ($query) use ($authUser) {
                 $query->where('user_id', $authUser->user_id)
                     ->orWhere('representative_id', $authUser->user_id);
