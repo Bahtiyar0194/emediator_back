@@ -644,10 +644,19 @@ class AgreementService
             return number_format($amount, 0, '.', ' ') . ' (' . numStr($amount, $lang) . ') ' . $currency;
         };
 
-        $replacements = [
-            '{prepayment}' => $formatAmount($contract_data->prepayment ?? 0),
-            '{award}' => $formatAmount($contract_data->award ?? 0),
-        ];
+        // Метки остались только в старых договорах, где суммы заданы полями.
+        // Без суммы метку не трогаем — иначе в PDF вместо неё появился бы «0 тенге»
+        $replacements = [];
+
+        foreach (['prepayment', 'award'] as $key) {
+            if (isset($contract_data->{$key}) && $contract_data->{$key} !== '') {
+                $replacements['{' . $key . '}'] = $formatAmount($contract_data->{$key});
+            }
+        }
+
+        if (!$replacements) {
+            return $points;
+        }
 
         $fill = function ($points) use (&$fill, $replacements) {
             foreach ($points as $point) {

@@ -1383,8 +1383,7 @@ class AgreementController extends Controller
     private function contractRules()
     {
         return [
-            'contract_data.prepayment' => ['required', 'string', 'regex:/^\d{1,12}$/'],
-            'contract_data.award' => ['required', 'string', 'regex:/^\d{1,12}$/'],
+            // Суммы медиатор пишет прямо в тексте договора (отдельных полей больше нет)
             'contract_points' => [
                 'required',
                 'array',
