@@ -352,9 +352,77 @@ class AgreementController extends Controller
 
         $paginator = $agreements->paginate($per_page)->onEachSide(1);
 
+        // Стороны в строке списка — по ним соглашения и отличают друг от друга
+        $parties = $this->listPartiesByUuid(collect($paginator->items())->pluck('uuid'));
+
+        $paginator->getCollection()->transform(function ($row) use ($parties) {
+            $row->parties = $parties[$row->uuid] ?? [];
+            return $row;
+        });
+
         return response()->json(array_merge($paginator->toArray(), [
             'summary' => $this->get_agreements_summary($auth_user->user_id),
         ]), 200);
+    }
+
+    /**
+     * Стороны соглашений для списка (без медиатора), в порядке сторон.
+     * name — «Иванов И.» или название организации; avatar — только у физлица
+     * (у юрлица — инициал организации, а не фото руководителя).
+     * [uuid => [{ name, last_name, first_name, avatar, is_legal }, …]]
+     */
+    private function listPartiesByUuid($uuids)
+    {
+        if ($uuids->isEmpty()) {
+            return [];
+        }
+
+        return DB::table('agreement_parties as p')
+            ->join('agreements as a', 'a.agreement_id', '=', 'p.agreement_id')
+            ->join('users as u', 'u.user_id', '=', 'p.user_id')
+            ->whereIn('a.uuid', $uuids->all())
+            ->where('p.is_mediator', 0)
+            ->orderBy('p.id')
+            ->select('a.uuid', 'u.last_name', 'u.first_name', 'u.avatar', 'u.data')
+            ->get()
+            ->groupBy('uuid')
+            ->map(function ($parties) {
+                return $parties->map(function ($party) {
+                    $company = null;
+
+                    if (!empty($party->data)) {
+                        try {
+                            $data = json_decode(Crypt::decryptString($party->data));
+                            $company = !empty($data->is_legal) ? ($data->company_name ?? null) : null;
+                        } catch (\Throwable $e) {
+                            $company = null;
+                        }
+                    }
+
+                    if ($company) {
+                        return [
+                            'name' => $company,
+                            'last_name' => $company,
+                            'first_name' => null,
+                            'avatar' => null,
+                            'is_legal' => true,
+                        ];
+                    }
+
+                    $initial = $party->first_name ? mb_substr($party->first_name, 0, 1) . '.' : '';
+
+                    return [
+                        'name' => trim($party->last_name . ' ' . $initial),
+                        'last_name' => $party->last_name,
+                        'first_name' => $party->first_name,
+                        'avatar' => $party->avatar,
+                        'is_legal' => false,
+                    ];
+                })->filter(function ($party) {
+                    return $party['name'] !== '';
+                })->values()->all();
+            })
+            ->all();
     }
 
     /**
