@@ -383,11 +383,14 @@ class AgreementController extends Controller
             ->whereIn('a.uuid', $uuids->all())
             ->where('p.is_mediator', 0)
             ->orderBy('p.id')
-            ->select('a.uuid', 'u.last_name', 'u.first_name', 'u.avatar', 'u.data')
+            ->select('a.uuid', 'u.last_name', 'u.first_name', 'u.avatar', 'u.data', 'p.party_snapshot')
             ->get()
             ->groupBy('uuid')
             ->map(function ($parties) {
                 return $parties->map(function ($party) {
+                    // Имя и организация — как в самом соглашении
+                    $this->agreementService->apply_contract_party_snapshot($party);
+
                     $company = null;
 
                     if (!empty($party->data)) {
@@ -611,13 +614,17 @@ class AgreementController extends Controller
             'agreement_parties.is_mediator',
             'agreement_parties.sigex_sign_id',
             'agreement_parties.signed_at',
-            'agreement_parties.attorney_data'
+            'agreement_parties.attorney_data',
+            'agreement_parties.party_snapshot'
         )
         ->where('agreement_parties.agreement_id', $agreement->agreement_id)
         ->orderBy('id', 'asc')
         ->get();
 
         foreach ($agreement_parties as $key => $party) {
+            // Данные стороны — сохранённые вместе с соглашением, а не текущий профиль
+            $this->agreementService->apply_contract_party_snapshot($party);
+
             if(isset($party->data)){
                 $party->data = json_decode(Crypt::decryptString($party->data));
 
@@ -1052,82 +1059,24 @@ class AgreementController extends Controller
             }
 
             foreach ($data['agreement_parties'] as $key => $party) {
-                if(isset($party['data']['attorney']) && $party['data']['attorney']['includes'] === true){
-                    $find_representative_iin = User::where('iin', '=', $party['data']['attorney']['person']['iin'])
-                    ->first();
+                $hasAttorney = isset($party['data']['attorney']) && $party['data']['attorney']['includes'] === true;
 
-                    if(!isset($find_representative_iin)){
-                        $new_representative_user = new User();
-                        $new_representative_user->iin = $party['data']['attorney']['person']['iin'];
-                        $new_representative_user->first_name = mb_ucwords($party['data']['attorney']['person']['first_name']);
-                        $new_representative_user->last_name = mb_ucwords($party['data']['attorney']['person']['last_name']);
-
-                        if(isset($party['data']['attorney']['person']['given_name'])){
-                            $new_representative_user->given_name = mb_ucwords($party['data']['attorney']['person']['given_name']);
-                        }
-
-                        $new_representative_user->data = Crypt::encryptString(json_encode($party['data']['attorney']['person']['data']));
-                        $new_representative_user->save();
-
-                        $new_representative_user_role = new UserRole();
-                        $new_representative_user_role->user_id = $new_representative_user->user_id;
-                        $new_representative_user_role->role_type_id = 4;
-                        $new_representative_user_role->save();
-                    }
-                    else{
-                        $find_representative_iin->first_name = mb_ucwords($party['data']['attorney']['person']['first_name']);
-                        $find_representative_iin->last_name = mb_ucwords($party['data']['attorney']['person']['last_name']);
-
-                        if(isset($party['data']['attorney']['person']['given_name'])){
-                            $find_representative_iin->given_name = mb_ucwords($party['data']['attorney']['person']['given_name']);
-                        }
-
-                        $find_representative_iin->data = Crypt::encryptString(json_encode($party['data']['attorney']['person']['data']));
-                        $find_representative_iin->save();
-                    }
-                }
-
-                $find_iin = User::where('iin', '=', $party['iin'])
-                ->first();
-
-                if(!isset($find_iin)){
-                    $new_user = new User();
-                    $new_user->iin = $party['iin'];
-                    $new_user->first_name = mb_ucwords($party['first_name']);
-                    $new_user->last_name = mb_ucwords($party['last_name']);
-
-                    if(isset($party['given_name'])){
-                        $new_user->given_name = mb_ucwords($party['given_name']);
-                    }
-
-                    $new_user->data = Crypt::encryptString(json_encode($party['data']));
-                    $new_user->save();
-
-                    $new_user_role = new UserRole();
-                    $new_user_role->user_id = $new_user->user_id;
-                    $new_user_role->role_type_id = 4;
-                    $new_user_role->save();
-                }
-                else{
-                    $find_iin->first_name = mb_ucwords($party['first_name']);
-                    $find_iin->last_name = mb_ucwords($party['last_name']);
-
-                    if(isset($party['given_name'])){
-                        $find_iin->given_name = mb_ucwords($party['given_name']);
-                    }
-
-                    $find_iin->data = Crypt::encryptString(json_encode($party['data']));
-                    $find_iin->save();
-                }
+                // Профиль чужого человека не перезаписываем, только дополняем (см. savePartyUser)
+                $representative = $hasAttorney ? $this->savePartyUser($party['data']['attorney']['person']) : null;
+                $party_user = $this->savePartyUser($party);
 
                 $new_agreement_party = new AgreementParty();
-                $new_agreement_party->user_id = isset($find_iin) ? $find_iin->user_id : $new_user->user_id;
+                $new_agreement_party->user_id = $party_user->user_id;
 
-                if(isset($party['data']['attorney']) && $party['data']['attorney']['includes'] === true){
-                    $new_agreement_party->representative_id = isset($find_representative_iin) ? $find_representative_iin->user_id : $new_representative_user->user_id;
+                if($hasAttorney){
+                    $new_agreement_party->representative_id = $representative->user_id;
                     $new_agreement_party->attorney_data = Crypt::encryptString(json_encode($party['data']['attorney']));
                 }
-        
+
+                // Данные стороны — как их ввели в это соглашение: по ним документ
+                // показывается и проверяется (4 цифры телефона), что бы ни стало с профилем
+                $party_snapshot = $this->agreementService->make_party_snapshot_from_input($party);
+                $new_agreement_party->party_snapshot = $party_snapshot;
                 $new_agreement_party->agreement_id = $agreement_id;
                 $new_agreement_party->save();
 
@@ -1145,8 +1094,8 @@ class AgreementController extends Controller
 
                     $new_mediation_contract_party->mediation_contract_id = $new_mediation_contract->mediation_contract_id;
                     $new_mediation_contract_party->is_mediator = 0;
-                    // Фиксируем данные стороны на момент создания договора (пользователь уже сохранён выше)
-                    $new_mediation_contract_party->party_snapshot = $this->agreementService->make_contract_party_snapshot($new_agreement_party->user_id, false);
+                    // Данные стороны на момент создания договора — те же, что в соглашении
+                    $new_mediation_contract_party->party_snapshot = $party_snapshot;
                     $new_mediation_contract_party->save();
                 }
             }
@@ -1197,6 +1146,86 @@ class AgreementController extends Controller
      * Договор медиации соглашения, если его подписала хотя бы одна сторона.
      * Дополнительно возвращает mediator_id — медиатора, указанного в договоре.
      */
+    /**
+     * Пользователь для стороны (или представителя) соглашения по ИИН.
+     *
+     * Нового человека создаём по введённым данным. Профиль существующего
+     * перезаписывает только он сам; чужой ввод лишь заполняет пустые поля.
+     * Иначе любой мог подменить чужие ФИО и телефон (а по телефону открываются
+     * документы на публичной странице). Соглашение при этом показывает введённые
+     * данные — они сохраняются в нём самом (party_snapshot).
+     */
+    private function savePartyUser(array $person): User
+    {
+        $name = function ($value) {
+            return isset($value) && $value !== '' ? mb_ucwords($value) : null;
+        };
+
+        $incoming = is_array($person['data'] ?? null) ? $person['data'] : [];
+        $user = User::where('iin', '=', $person['iin'])->first();
+
+        if (!$user) {
+            $user = new User();
+            $user->iin = $person['iin'];
+            $user->first_name = $name($person['first_name'] ?? null);
+            $user->last_name = $name($person['last_name'] ?? null);
+            $user->given_name = $name($person['given_name'] ?? null);
+            $user->data = Crypt::encryptString(json_encode($incoming));
+            $user->save();
+
+            $role = new UserRole();
+            $role->user_id = $user->user_id;
+            $role->role_type_id = 4;
+            $role->save();
+
+            return $user;
+        }
+
+        $isSelf = (int) $user->user_id === (int) auth()->id();
+        $current = $user->data ? json_decode(Crypt::decryptString($user->data), true) : [];
+
+        foreach (['first_name', 'last_name', 'given_name'] as $field) {
+            $value = $name($person[$field] ?? null);
+
+            if ($value !== null && ($isSelf || empty($user->{$field}))) {
+                $user->{$field} = $value;
+            }
+        }
+
+        $user->data = Crypt::encryptString(json_encode(
+            $isSelf ? $incoming : $this->fillMissing(is_array($current) ? $current : [], $incoming)
+        ));
+        $user->save();
+
+        return $user;
+    }
+
+    // Дополняет профиль введёнными данными, не меняя уже заполненное.
+    // Адрес — целиком: улица из одного адреса с городом из другого — чужой адрес
+    private function fillMissing(array $current, array $incoming): array
+    {
+        foreach ($incoming as $key => $value) {
+            // Доверенность и участие в договоре относятся к соглашению, а не к человеку
+            if (in_array($key, ['attorney', 'contract'], true)) {
+                continue;
+            }
+
+            if (in_array($key, ['location', 'company_location'], true)) {
+                if (empty($current[$key]['id']) && !empty($value['id'] ?? null)) {
+                    $current[$key] = $value;
+                }
+
+                continue;
+            }
+
+            if (!array_key_exists($key, $current) || $current[$key] === null || $current[$key] === '') {
+                $current[$key] = $value;
+            }
+        }
+
+        return $current;
+    }
+
     private function findSignedContract($agreement_id)
     {
         $contract = MediationContract::where('agreement_id', $agreement_id)->first();

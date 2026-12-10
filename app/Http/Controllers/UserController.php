@@ -6,6 +6,7 @@ use Illuminate\Support\Facades\Crypt;
 use App\Models\User;
 use App\Models\Mediator;
 use App\Models\UserRole;
+use App\Models\RoleType;
 use App\Models\Language;
 
 use Illuminate\Http\Request;
@@ -60,10 +61,20 @@ class UserController extends Controller
         return response()->json($attributes, 200);
     }
 
+    /**
+     * Подстановка стороны по ИИН в форме соглашения.
+     *
+     * Данные (ФИО, телефон, адрес) отдаём, только если человек уже был в одном
+     * соглашении с тем, кто ищет: прежние клиенты медиатора подставляются, а
+     * перебором ИИН нельзя собрать контакты чужих людей. Для «чужого» ИИН ответ
+     * тот же, что для несуществующего, — не раскрываем даже, есть ли человек в системе.
+     */
     public function get_by_iin(Request $request){
         $iin = trim((string) $request->iin);
+        $authUser = auth()->user();
 
         $user = User::select(
+            'user_id',
             'iin',
             'last_name',
             'first_name',
@@ -73,15 +84,61 @@ class UserController extends Controller
         ->where('iin', '=', $iin)
         ->first();
 
-        if(isset($user)){
-            if(isset($user->data)){
-                $user->data = json_decode(Crypt::decryptString($user->data));
-            }
+        if (!$user || !$this->canSeeContacts($authUser, $user->user_id)) {
+            return response()->json(['user' => null], 200);
+        }
+
+        $data = $user->data ? json_decode(Crypt::decryptString($user->data), true) : null;
+
+        // Доверенность (данные третьего человека — представителя) и выбор «участвует
+        // в договоре» относятся к прошлому соглашению, а не к человеку — не отдаём
+        if (is_array($data)) {
+            unset($data['attorney'], $data['contract']);
         }
 
         return response()->json([
-            'user' => $user
+            'user' => [
+                'iin' => $user->iin,
+                'last_name' => $user->last_name,
+                'first_name' => $user->first_name,
+                'given_name' => $user->given_name,
+                'data' => $data,
+            ],
         ], 200);
+    }
+
+    // Видит ли пользователь контакты человека: сам он, администратор или
+    // участник (сторона, представитель, медиатор, инициатор) общего соглашения
+    private function canSeeContacts($authUser, $personId): bool
+    {
+        if ((int) $authUser->user_id === (int) $personId || $authUser->hasRole(['super_admin', 'admin'])) {
+            return true;
+        }
+
+        $me = (int) $authUser->user_id;
+        $person = (int) $personId;
+
+        $sharedAsParty = DB::table('agreement_parties as mine')
+            ->join('agreement_parties as theirs', 'theirs.agreement_id', '=', 'mine.agreement_id')
+            ->where(function ($query) use ($me) {
+                $query->where('mine.user_id', $me)->orWhere('mine.representative_id', $me);
+            })
+            ->where(function ($query) use ($person) {
+                $query->where('theirs.user_id', $person)->orWhere('theirs.representative_id', $person);
+            })
+            ->exists();
+
+        if ($sharedAsParty) {
+            return true;
+        }
+
+        return DB::table('agreements as a')
+            ->join('agreement_parties as theirs', 'theirs.agreement_id', '=', 'a.agreement_id')
+            ->where('a.initiator_id', $me)
+            ->where(function ($query) use ($person) {
+                $query->where('theirs.user_id', $person)->orWhere('theirs.representative_id', $person);
+            })
+            ->exists();
     }
 
     public function get(Request $request){
@@ -284,6 +341,41 @@ class UserController extends Controller
         }
 
         $user = User::findOrFail($request->user_id);
+        $actor = auth()->user();
+        $actorIsSuper = $actor->hasRole('super_admin');
+
+        // Роли — только существующие
+        $newRoleIds = collect($new_roles)->pluck('role_type_id')->map(function ($id) {
+            return (int) $id;
+        })->unique()->values();
+
+        $roleSlugs = RoleType::whereIn('role_type_id', $newRoleIds)->pluck('role_type_slug', 'role_type_id');
+
+        if ($roleSlugs->count() !== $newRoleIds->count()) {
+            return response()->json(['roles_count' => [__('auth.forbidden')]], 422);
+        }
+
+        // Права администраторов меняет только главный администратор (super_admin):
+        // обычный администратор не может ни выдать себе или другому admin/super_admin,
+        // ни снять их, ни править карточку другого администратора
+        $privileged = ['super_admin', 'admin'];
+        $currentPrivileged = $user->roles()->whereIn('role_type_slug', $privileged)->pluck('role_type_slug')->sort()->values();
+        $newPrivileged = $roleSlugs->values()->intersect($privileged)->sort()->values();
+
+        if (!$actorIsSuper) {
+            $editsOtherAdmin = $currentPrivileged->isNotEmpty() && (int) $user->user_id !== (int) $actor->user_id;
+
+            // Ответ 422 с полем ролей — форма покажет причину под списком ролей
+            if ($editsOtherAdmin || $currentPrivileged->all() !== $newPrivileged->all()) {
+                return response()->json(['roles_count' => [__('auth.admin_roles_super_only')]], 422);
+            }
+        }
+
+        // Главный администратор не снимает super_admin сам с себя — иначе
+        // управлять администраторами станет некому
+        if ((int) $user->user_id === (int) $actor->user_id && $actorIsSuper && !$newPrivileged->contains('super_admin')) {
+            return response()->json(['roles_count' => [__('auth.cannot_drop_own_super_admin')]], 422);
+        }
 
         $user->first_name = $request->first_name;
         $user->last_name = $request->last_name;
@@ -294,24 +386,30 @@ class UserController extends Controller
         UserRole::where('user_id', $user->user_id)
         ->delete();
 
-        Mediator::where('user_id', $user->user_id)
-        ->delete();
-
-        foreach ($new_roles as $value) {
+        foreach ($newRoleIds as $roleId) {
             $user_role = new UserRole();
             $user_role->user_id = $user->user_id;
-            $user_role->role_type_id = $value['role_type_id'];
+            $user_role->role_type_id = $roleId;
             $user_role->save();
         }
 
+        // Запись медиатора обновляем, а не пересоздаём: иначе при каждом сохранении
+        // карточки сбрасывались статус в реестре и дата появления медиатора
+        $mediators = Mediator::where('user_id', $user->user_id)->orderBy('id')->get();
+
         if($request->mediator_is_selected === true){
-            $new_mediator = new Mediator();
-            $new_mediator->user_id = $user->user_id;
-            $new_mediator->association_name_short = $request['mediator']['association_name_short'];
-            $new_mediator->association_name_full = $request['mediator']['association_name_full'];
-            $new_mediator->cert_num = $request['mediator']['cert_num'];
-            $new_mediator->cert_date = $request['mediator']['cert_date'];
-            $new_mediator->save();
+            $mediator = $mediators->shift() ?? new Mediator();
+            $mediator->user_id = $user->user_id;
+            $mediator->association_name_short = $request['mediator']['association_name_short'];
+            $mediator->association_name_full = $request['mediator']['association_name_full'];
+            $mediator->cert_num = $request['mediator']['cert_num'];
+            $mediator->cert_date = $request['mediator']['cert_date'];
+            $mediator->save();
+        }
+
+        // Лишние копии (остались от пересоздания) и запись снятого медиатора
+        if ($mediators->isNotEmpty()) {
+            Mediator::whereIn('id', $mediators->pluck('id'))->delete();
         }
 
         return response()->json($user, 200);

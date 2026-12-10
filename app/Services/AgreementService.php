@@ -124,13 +124,17 @@ class AgreementService
             'agreement_parties.sigex_sign_id',
             'agreement_parties.sigex_sign',
             'agreement_parties.signed_at',
-            'agreement_parties.attorney_data'
+            'agreement_parties.attorney_data',
+            'agreement_parties.party_snapshot'
         )
         ->where('agreement_parties.agreement_id', $agreement->agreement_id)
         ->orderBy('agreement_parties.id', 'asc')
         ->get();
 
         foreach ($agreement_parties as $key => $party) {
+            // Данные стороны — сохранённые вместе с соглашением, а не текущий профиль
+            $this->apply_contract_party_snapshot($party);
+
             if(isset($party->data)){
                 $party->data = json_decode(Crypt::decryptString($party->data));
             }
@@ -472,7 +476,28 @@ class AgreementService
     }
 
     /**
-     * Подменяет данные стороны договора (из users / mediators) снимком на момент создания договора.
+     * Снимок стороны по данным, введённым в форму соглашения (а не из профиля):
+     * профиль чужого человека форма больше не перезаписывает, а документ должен
+     * показывать то, что ввели для него. Формат — тот же, что у make_contract_party_snapshot.
+     */
+    public function make_party_snapshot_from_input(array $person)
+    {
+        $name = function ($value) {
+            return isset($value) && $value !== '' ? mb_ucwords($value) : null;
+        };
+
+        return Crypt::encryptString(json_encode([
+            'first_name' => $name($person['first_name'] ?? null),
+            'last_name' => $name($person['last_name'] ?? null),
+            'given_name' => $name($person['given_name'] ?? null),
+            'iin' => $person['iin'] ?? null,
+            'data' => Crypt::encryptString(json_encode($person['data'] ?? null)),
+            'mediator' => null,
+        ]));
+    }
+
+    /**
+     * Подменяет данные стороны (договора или соглашения; из users / mediators) снимком на момент сохранения документа.
      * Вызывать сразу после выборки, до расшифровки $party->data.
      * Для договоров без снимка ничего не меняет.
      */

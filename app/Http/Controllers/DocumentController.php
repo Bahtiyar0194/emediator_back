@@ -265,15 +265,21 @@ class DocumentController extends Controller
     {
         $parties = $type === 'agreement'
             ? AgreementParty::leftJoin('users', 'agreement_parties.user_id', '=', 'users.user_id')
-                ->select('users.data', 'agreement_parties.attorney_data')
+                ->select('users.data', 'agreement_parties.attorney_data', 'agreement_parties.party_snapshot')
                 ->where('agreement_parties.agreement_id', $document->agreement_id)
                 ->get()
             : MediationContractParty::leftJoin('users', 'mediation_contract_parties.user_id', '=', 'users.user_id')
-                ->select('users.data', 'mediation_contract_parties.attorney_data')
+                ->select('users.data', 'mediation_contract_parties.attorney_data', 'mediation_contract_parties.party_snapshot')
                 ->where('mediation_contract_parties.mediation_contract_id', $document->mediation_contract_id)
                 ->get();
 
+        $agreementService = app(\App\Services\AgreementService::class);
+
         foreach ($parties as $party) {
+            // Телефон — сохранённый вместе с документом, а не из текущего профиля:
+            // профиль мог измениться после подписания
+            $agreementService->apply_contract_party_snapshot($party);
+
             $targetPhone = null;
 
             if (!empty($party->attorney_data)) {
@@ -334,12 +340,16 @@ class DocumentController extends Controller
                 'agreement_parties.is_mediator',
                 'agreement_parties.sigex_sign_id',
                 'agreement_parties.signed_at',
-                'agreement_parties.attorney_data'
+                'agreement_parties.attorney_data',
+                'agreement_parties.party_snapshot'
             )
             ->where('agreement_parties.agreement_id', $agreement->agreement_id)
             ->orderBy('id', 'asc')
             ->get()
             ->map(function ($party) {
+                // Данные стороны — сохранённые вместе с соглашением
+                app(\App\Services\AgreementService::class)->apply_contract_party_snapshot($party);
+
                 return $this->presentParty($party);
             })
             ->values();
