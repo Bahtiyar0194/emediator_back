@@ -91,8 +91,13 @@ class UserController extends Controller
         $per_page = $request->per_page ? $request->per_page : 10;
 
         // Получаем параметры сортировки
-        $sortKey = $request->input('sort_key', 'created_at');  // Поле для сортировки по умолчанию
-        $sortDirection = $request->input('sort_direction', 'asc');  // Направление по умолчанию
+        // Сортировка — только по известным колонкам таблицы пользователей (имя колонки идёт в SQL)
+        $sortable = [
+            'users.last_name', 'users.iin', 'users.email', 'users.phone', 'users.created_at',
+            'types_of_status_lang.status_type_name',
+        ];
+        $sortKey = in_array($request->input('sort_key'), $sortable, true) ? $request->input('sort_key') : 'users.created_at';
+        $sortDirection = $request->input('sort_direction') === 'desc' ? 'desc' : 'asc';
 
         $users = User::leftJoin('types_of_status', 'users.status_type_id', '=', 'types_of_status.status_type_id')
             ->leftJoin('types_of_status_lang', 'types_of_status.status_type_id', '=', 'types_of_status_lang.status_type_id')

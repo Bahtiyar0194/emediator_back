@@ -59,11 +59,17 @@ Route::group([
         'prefix' => 'users'
     ], function ($router) {
         Route::group(['middleware' => ['auth:sanctum']], function () {
-            Route::get('/get/{iin}', [UserController::class, 'get_by_iin']);
-            Route::post('/get', [UserController::class, 'get']);
-            Route::post('/get/{user_id}', [UserController::class, 'get_user']);
-            Route::post('/get_user_attributes', [UserController::class, 'get_user_attributes']);
-            Route::post('/update', [UserController::class, 'update_user']);
+            // Подстановка стороны по ИИН в форме соглашения — любому вошедшему,
+            // но с ограничением частоты: иначе ИИН можно перебирать
+            Route::get('/get/{iin}', [UserController::class, 'get_by_iin'])->middleware('throttle:30,1');
+
+            // Управление пользователями — только администратор (проверка на сервере)
+            Route::group(['middleware' => ['admin']], function () {
+                Route::post('/get', [UserController::class, 'get']);
+                Route::post('/get/{user_id}', [UserController::class, 'get_user']);
+                Route::post('/get_user_attributes', [UserController::class, 'get_user_attributes']);
+                Route::post('/update', [UserController::class, 'update_user']);
+            });
         });
     });
 
