@@ -7,6 +7,7 @@ use App\Http\Controllers\AuthController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\LocationController;
 use App\Http\Controllers\DocumentController;
+use App\Http\Controllers\ReportController;
 use App\Http\Controllers\AgreementController;
 /*
 |--------------------------------------------------------------------------
@@ -90,6 +91,14 @@ Route::group([
             Route::post('/get/{uuid}', [AgreementController::class, 'get_agreement']);
             Route::get('/cms/{type}/{uuid}', [AgreementController::class, 'get_cms_file']);
         });
+    });
+
+    // Отчёты — только администратор
+    Route::group([
+        'prefix' => 'reports',
+        'middleware' => ['auth:sanctum', 'admin'],
+    ], function ($router) {
+        Route::get('/mediators', [ReportController::class, 'mediators']);
     });
 
     Route::group([
