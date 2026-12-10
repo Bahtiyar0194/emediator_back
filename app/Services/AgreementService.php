@@ -11,6 +11,7 @@ use App\Models\MediationContractParty;
 use App\Models\MediationContractTypicalPoint;
 
 use Illuminate\Support\Facades\Crypt;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\View;
 use SimpleSoftwareIO\QrCode\Facades\QrCode;
 use Barryvdh\DomPDF\Facade\Pdf;
@@ -755,6 +756,73 @@ class AgreementService
         }
 
         return $tree;
+    }
+
+    /* ---------- Порядок подписания ---------- */
+
+    /**
+     * Медиатор подписывает документ последним.
+     *
+     * true — пользователь подписывает за медиатора и ещё есть неподписанная сторона,
+     * подписант которой не он сам. Подписант стороны — представитель (representative_id),
+     * если сторона подписывает по доверенности, иначе сама сторона (user_id).
+     * Стороны, за которые подписывает сам медиатор (например, как представитель),
+     * не ждут: одна его подпись в SIGEX засчитывается им всем.
+     *
+     * $mode — agreement или contract.
+     */
+    public function mediatorMustWait($userId, $agreement, $mode)
+    {
+        if (!$userId || !$agreement) {
+            return false;
+        }
+
+        if ($mode === 'agreement') {
+            return $this->mediatorMustWaitIn('agreement_parties', 'agreement_id', $agreement->agreement_id, $userId);
+        }
+
+        $contract = MediationContract::where('agreement_id', $agreement->agreement_id)->first();
+
+        return $contract
+            ? $this->mediatorMustWaitIn('mediation_contract_parties', 'mediation_contract_id', $contract->mediation_contract_id, $userId)
+            : false;
+    }
+
+    // То же по uuid документа: uuid соглашения или uuid договора (как в QR-подписи)
+    public function mediatorMustWaitByUuid($userId, $uuid)
+    {
+        $agreement = Agreement::where('uuid', $uuid)->first();
+
+        if ($agreement) {
+            return $this->mediatorMustWait($userId, $agreement, 'agreement');
+        }
+
+        $contract = MediationContract::where('uuid', $uuid)->first();
+
+        return $contract
+            ? $this->mediatorMustWaitIn('mediation_contract_parties', 'mediation_contract_id', $contract->mediation_contract_id, $userId)
+            : false;
+    }
+
+    private function mediatorMustWaitIn($table, $documentColumn, $documentId, $userId)
+    {
+        $signsForMediator = DB::table($table)
+            ->where($documentColumn, $documentId)
+            ->where('is_mediator', 1)
+            ->whereNull('sigex_sign_id')
+            ->whereRaw('COALESCE(representative_id, user_id) = ?', [$userId])
+            ->exists();
+
+        if (!$signsForMediator) {
+            return false;
+        }
+
+        return DB::table($table)
+            ->where($documentColumn, $documentId)
+            ->where('is_mediator', 0)
+            ->whereNull('sigex_sign_id')
+            ->whereRaw('COALESCE(representative_id, user_id) <> ?', [$userId])
+            ->exists();
     }
 }
 ?>

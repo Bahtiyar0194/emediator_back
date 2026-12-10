@@ -22,6 +22,7 @@ use Illuminate\Support\Facades\File;
 use Illuminate\Database\QueryException;
 use App\Models\AgreementParty;
 use App\Models\MediationContractParty;
+use App\Services\AgreementService;
 
 class AuthController extends Controller
 {
@@ -59,6 +60,11 @@ class AuthController extends Controller
         // Подпись документа — только вошедшая сторона этого документа (или её представитель)
         if (!$isAuth && !$this->isDocumentSignerByUuid(auth('sanctum')->user(), $validated['data'])) {
             return response()->json(['code' => 4571, 'message' => __('agreement.sign_forbidden')], 403);
+        }
+
+        // Медиатор подписывает последним: QR для подписи — только после всех сторон
+        if (!$isAuth && $this->mediatorMustWait(auth('sanctum')->user(), $validated['data'])) {
+            return response()->json(['code' => 4572, 'message' => __('agreement.mediator_signs_last')], 409);
         }
 
         // Вход: ключ — HMAC от nonce. Подпись документа: случайный ключ на каждую попытку —
@@ -130,6 +136,13 @@ class AuthController extends Controller
 
             if (!$document) {
                 return response()->json(['code' => 4571, 'message' => __('agreement.sign_forbidden')], 403);
+            }
+
+            // QR получен раньше, но стороны ещё не все подписали — медиатор ждёт
+            $attempt = TempSignToken::where('data', $validated['return_key'])->first();
+
+            if ($attempt && $this->mediatorMustWait(auth('sanctum')->user(), $attempt->document_uuid)) {
+                return response()->json(['code' => 4572, 'message' => __('agreement.mediator_signs_last')], 409);
             }
 
             $fileData = $document;
@@ -606,6 +619,12 @@ class AuthController extends Controller
             'code' => $code,
             'message' => __('agreement.sigex_unavailable'),
         ], 502);
+    }
+
+    // Медиатор документа (по uuid соглашения или договора) ждёт подписей сторон
+    private function mediatorMustWait($user, $uuid)
+    {
+        return $user && app(AgreementService::class)->mediatorMustWaitByUuid($user->user_id, $uuid);
     }
 
     // Сторона документа (соглашения или договора по его uuid) или её представитель

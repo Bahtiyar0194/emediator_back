@@ -390,6 +390,18 @@ class AgreementController extends Controller
             ->where(function ($q) use ($userId) {
                 $q->where('my_ap.user_id', $userId)
                 ->orWhere('my_ap.representative_id', $userId);
+            })
+            // Медиатор подписывает последним: пока другие стороны не подписали, его подпись не ждут
+            ->where(function ($q) use ($userId) {
+                $q->where('my_ap.is_mediator', 0)
+                ->orWhereNotExists(function ($others) use ($userId) {
+                    $others->select(DB::raw(1))
+                    ->from('agreement_parties as other_ap')
+                    ->whereColumn('other_ap.agreement_id', 'my_ap.agreement_id')
+                    ->where('other_ap.is_mediator', 0)
+                    ->whereNull('other_ap.sigex_sign_id')
+                    ->whereRaw('COALESCE(other_ap.representative_id, other_ap.user_id) <> ?', [$userId]);
+                });
             });
         };
     }
@@ -406,6 +418,18 @@ class AgreementController extends Controller
             ->where(function ($q) use ($userId) {
                 $q->where('my_mcp.user_id', $userId)
                 ->orWhere('my_mcp.representative_id', $userId);
+            })
+            // Медиатор подписывает последним: пока другие стороны не подписали, его подпись не ждут
+            ->where(function ($q) use ($userId) {
+                $q->where('my_mcp.is_mediator', 0)
+                ->orWhereNotExists(function ($others) use ($userId) {
+                    $others->select(DB::raw(1))
+                    ->from('mediation_contract_parties as other_mcp')
+                    ->whereColumn('other_mcp.mediation_contract_id', 'my_mcp.mediation_contract_id')
+                    ->where('other_mcp.is_mediator', 0)
+                    ->whereNull('other_mcp.sigex_sign_id')
+                    ->whereRaw('COALESCE(other_mcp.representative_id, other_mcp.user_id) <> ?', [$userId]);
+                });
             });
         };
     }
@@ -1541,6 +1565,11 @@ class AgreementController extends Controller
             return response()->json(['message' => __('agreement.sign_forbidden')], 403);
         }
 
+        // Медиатор подписывает последним — после всех сторон документа
+        if ($this->agreementService->mediatorMustWait(auth()->id(), $agreement, $mode)) {
+            return response()->json(['code' => 4572, 'message' => __('agreement.mediator_signs_last')], 409);
+        }
+
         return $this->signDocument($agreement->uuid, $mode, $request->input('signature'), $request->input('lang'));
     }
 
@@ -1897,16 +1926,16 @@ class AgreementController extends Controller
     private function updateSignatures($parties, $signatures, $model, $document)
     {
         
-        // Строим карту: [ 'ИИН_подписанта' => 'ID_строки_стороны' ]
-        $index = collect($parties)->mapWithKeys(function ($p) {
+        // Карта: [ 'ИИН_подписанта' => [ID строк сторон] ]. Один подписант может подписывать
+        // за несколько сторон (представитель по доверенности) — его подпись засчитывается всем
+        $index = collect($parties)->groupBy(function ($p) {
             if (isset($p->attorney) && ($p->attorney->includes ?? false) === true) {
-                $iin = $p->attorney->person->iin;
-            } else {
-                $iin = $p->iin;
+                return $p->attorney->person->iin;
             }
-            
-            // mapWithKeys ожидает возврат ассоциативного массива [ключ => значение]
-            return [$iin => $p->id];
+
+            return $p->iin;
+        })->map(function ($group) {
+            return $group->pluck('id')->all();
         })->toArray();
 
         $signedIins = [];
@@ -1918,8 +1947,8 @@ class AgreementController extends Controller
             if (isset($index[$iin])) {
                 $signedIins[] = $iin;
 
-                // Обновляем статус конкретной стороны, чья подпись совпала
-                $model::where('id', $index[$iin])->update([
+                // Отмечаем подписанными все стороны этого подписанта
+                $model::whereIn('id', $index[$iin])->update([
                     'sigex_sign_id' => $signature['signId'],
                     'sigex_sign' => Crypt::encryptString(json_encode($signature)),
                     'signed_at' => Carbon::createFromTimestamp($signature['storedAt'] / 1000, 'Asia/Almaty'),
