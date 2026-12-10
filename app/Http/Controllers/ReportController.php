@@ -38,6 +38,14 @@ class ReportController extends Controller
         $end = $start->copy()->addMonth();
         $prevStart = $start->copy()->subMonth();
 
+        // Месяц ещё идёт: сравниваем не с целым прошлым месяцем, а с тем же периодом в нём
+        // (1–10 ноября против 1–10 декабря) — иначе в начале месяца отчёт показывает ложное падение
+        $now = Carbon::now();
+        $inProgress = $now->gte($start) && $now->lt($end);
+        $prevCutoff = $inProgress
+            ? $prevStart->copy()->addSeconds($start->diffInSeconds($now))->min($start)
+            : $start->copy();
+
         $inRange = function ($value, Carbon $from, Carbon $to) {
             return $value !== null && $value >= $from->toDateTimeString() && $value < $to->toDateTimeString();
         };
@@ -133,6 +141,10 @@ class ReportController extends Controller
             'signed_prev' => $completed->filter(function ($a) use ($prevStart, $start, $inRange) {
                 return $inRange($a->completed_at, $prevStart, $start);
             })->count(),
+            // Прошлый месяц за тот же период (для незаконченного месяца; иначе — весь месяц)
+            'signed_prev_same_period' => $completed->filter(function ($a) use ($prevStart, $prevCutoff, $inRange) {
+                return $inRange($a->completed_at, $prevStart, $prevCutoff);
+            })->count(),
             'created' => $created->count(),
             'mediators' => $rows->count(),
             'active' => $activeNow->count(),
@@ -168,12 +180,20 @@ class ReportController extends Controller
             })
             ->values();
 
-        // Динамика за 12 месяцев, заканчивая выбранным
+        // Первый месяц с данными — нижняя граница выбора месяца и начала графика
+        $firstMonth = DB::table('agreements')->min('created_at');
+        $firstMonth = $firstMonth ? substr($firstMonth, 0, 7) : $month;
+
+        // Динамика за 12 месяцев, заканчивая выбранным; месяцы до запуска платформы не показываем
         $trend = [];
 
         for ($i = self::TREND_MONTHS - 1; $i >= 0; $i--) {
             $from = $start->copy()->subMonths($i);
             $to = $from->copy()->addMonth();
+
+            if ($from->format('Y-m') < $firstMonth && $i > 0) {
+                continue;
+            }
 
             $inMonth = $completed->filter(function ($a) use ($from, $to, $inRange) {
                 return $inRange($a->completed_at, $from, $to);
@@ -183,15 +203,17 @@ class ReportController extends Controller
                 'month' => $from->format('Y-m'),
                 'signed' => $inMonth->count(),
                 'active' => $inMonth->pluck('mediator_id')->filter()->unique()->count(),
+                // Месяц ещё идёт — столбец неполный
+                'partial' => $now->gte($from) && $now->lt($to),
             ];
         }
 
-        // Первый месяц с данными — нижняя граница выбора месяца
-        $firstMonth = DB::table('agreements')->min('created_at');
-
         return response()->json([
             'month' => $month,
-            'first_month' => $firstMonth ? substr($firstMonth, 0, 7) : $month,
+            'first_month' => $firstMonth,
+            // Месяц ещё идёт: данные на эту дату
+            'in_progress' => $inProgress,
+            'as_of' => $inProgress ? $now->toDateString() : null,
             'summary' => $summary,
             'trend' => $trend,
             'associations' => $associations,

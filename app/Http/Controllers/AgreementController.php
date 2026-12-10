@@ -257,8 +257,23 @@ class AgreementController extends Controller
             'contract_status_lang.status_type_name as contract_status_name'
         );
 
+        // Соглашения одного медиатора (переход из отчёта) — только администраторам, по всем соглашениям
+        $mediatorFilter = $request->filled('mediator_id') && $this->isAdmin($auth_user)
+            ? (int) $request->mediator_id
+            : null;
+
+        if ($mediatorFilter) {
+            $agreements->whereExists(function ($query) use ($mediatorFilter) {
+                $query->select(DB::raw(1))
+                    ->from('agreement_parties as mp')
+                    ->whereColumn('mp.agreement_id', 'agreements.agreement_id')
+                    ->where('mp.is_mediator', 1)
+                    ->where('mp.user_id', $mediatorFilter);
+            });
+        }
+
         // «Показать все соглашения» — только администраторам; остальным всегда только свои
-        if (!($request->has('show_all_agreements') && $this->isAdmin($auth_user))) {
+        if (!$mediatorFilter && !($request->has('show_all_agreements') && $this->isAdmin($auth_user))) {
             $this->scopeMyAgreements($agreements, $auth_user->user_id);
         }
 
