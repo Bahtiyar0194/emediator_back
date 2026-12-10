@@ -652,115 +652,7 @@ class AgreementController extends Controller
 
         if ($request->step === 1) {
 
-            // Не меньше двух сторон и разумный предел — ради читаемости PDF и подписания
-            $rules['agreement_parties'] = [
-                'required',
-                'array',
-                function ($attribute, $value, $fail) {
-                    if (count($value) < 2) {
-                        $fail(__('agreement.parties_min', ['min' => 2]));
-                    } elseif (count($value) > self::MAX_PARTIES) {
-                        $fail(__('agreement.parties_max', ['max' => self::MAX_PARTIES]));
-                    }
-                },
-            ];
-
-            // Дальше перебираем стороны — без массива сторон проверять нечего
-            if (!is_array($request['agreement_parties'])) {
-                return response()->json(Validator::make($request->all(), $rules)->errors(), 422);
-            }
-
-            $mediationContractIncludes = false; // Флаг для проверки одной из сторон на медиативный договор
-
-            foreach ($request['agreement_parties'] as $index => $party) {
-                if (isset($party['data']['contract']['includes']) && $party['data']['contract']['includes'] === true) {
-                        $mediationContractIncludes = true;
-                        break;
-                }
-            }
-
-            // У подписанного договора состав сторон зафиксирован — флаги участия не важны
-            if($mediationContractIncludes === false && !$signed_contract){
-                $rules = array_merge($rules, [
-                    "contract.includes" => 'required',
-                ]);
-            }
-
-            foreach ($request['agreement_parties'] as $index => $party) {
-                $rules = array_merge($rules, [
-                    "agreement_parties.$index.data.is_legal" => 'required|boolean',
-                    "agreement_parties.$index.first_name" => 'required|string',
-                    "agreement_parties.$index.last_name" => 'required|string',
-                    "agreement_parties.$index.iin" => ['required', 'string', 'size:12'],
-                    "agreement_parties.$index.data.phone" => 'required|regex:/^((?!_).)*$/s',
-                    "agreement_parties.$index.data.location.id" => 'required|numeric',
-                    "agreement_parties.$index.data.location.street" => 'required|string|between:2,100',
-                    "agreement_parties.$index.data.location.house" => 'required',
-
-                    "agreement_parties.$index.data.location.village" =>
-                        "nullable|required_if:agreement_parties.$index.data.location.is_district,true|string",
-
-                    "agreement_parties.$index.data.legal_form_id" =>
-                        "nullable|required_if:agreement_parties.$index.data.is_legal,true|numeric",
-
-                    "agreement_parties.$index.data.post_type_id" =>
-                        "nullable|required_if:agreement_parties.$index.data.is_legal,true|numeric",
-
-                    "agreement_parties.$index.data.bin" =>
-                        "nullable|required_if:agreement_parties.$index.data.is_legal,true|string|size:12",
-
-                    "agreement_parties.$index.data.company_name" =>
-                        "nullable|required_if:agreement_parties.$index.data.is_legal,true|string",
-
-                    "agreement_parties.$index.data.company_location.id" =>
-                        "nullable|required_if:agreement_parties.$index.data.is_legal,true|numeric",
-
-                    "agreement_parties.$index.data.company_location.village" =>
-                        "nullable|required_if:agreement_parties.$index.data.company_location.is_district,true|string",
-
-                    "agreement_parties.$index.data.company_location.street" =>
-                        "nullable|required_if:agreement_parties.$index.data.is_legal,true|string|between:2,100",
-
-                    "agreement_parties.$index.data.company_location.building" =>
-                        "nullable|required_if:agreement_parties.$index.data.is_legal,true",
-                ]);
-
-                if(isset($party['data']['attorney']) && $request->agreement_parties[$index]['data']['attorney']['includes'] === true){
-                    $rules = array_merge($rules, [
-                        "agreement_parties.$index.data.attorney.type_id" => 'required|numeric',
-                        "agreement_parties.$index.data.attorney.num" => 'required',
-                        "agreement_parties.$index.data.attorney.date" => 'required|date',
-                        "agreement_parties.$index.data.attorney.person.first_name" => 'required|string',
-                        "agreement_parties.$index.data.attorney.person.last_name" => 'required|string',
-                        "agreement_parties.$index.data.attorney.person.iin" => ['required', 'string', 'size:12'],
-                        "agreement_parties.$index.data.attorney.person.data.phone" => 'required|regex:/^((?!_).)*$/s',
-                        "agreement_parties.$index.data.attorney.person.data.location.id" => 'required|numeric',
-                        "agreement_parties.$index.data.attorney.person.data.location.street" => 'required|string|between:2,100',
-                        "agreement_parties.$index.data.attorney.person.data.location.house" => 'required',
-                    ]);
-                }
-            }
-
-            // Один человек — одна роль: стороны не повторяются, представитель — не сторона
-            $party_iins = $this->partyIins($request['agreement_parties']);
-
-            foreach ($request['agreement_parties'] as $index => $party) {
-                $iin = (string) ($party['iin'] ?? '');
-
-                if ($iin !== '' && $party_iins[$iin] !== $index) {
-                    $rules["agreement_parties.$index.iin"][] = function ($attribute, $value, $fail) use ($party_iins, $iin) {
-                        $fail(__('agreement.party_duplicate', ['num' => $party_iins[$iin] + 1]));
-                    };
-                }
-
-                $attorney_iin = (string) ($party['data']['attorney']['person']['iin'] ?? '');
-
-                if (($party['data']['attorney']['includes'] ?? false) === true && $attorney_iin !== '' && isset($party_iins[$attorney_iin])) {
-                    $rules["agreement_parties.$index.data.attorney.person.iin"][] = function ($attribute, $value, $fail) use ($party_iins, $attorney_iin) {
-                        $fail(__('agreement.attorney_is_party', ['num' => $party_iins[$attorney_iin] + 1]));
-                    };
-                }
-            }
+            $rules = $this->partiesRules($request, $signed_contract);
 
             $validator = Validator::make($request->all(), $rules);
 
@@ -820,8 +712,9 @@ class AgreementController extends Controller
         }
         // Шаг 4 — формирование соглашения и сохранение обоих документов
         else{
-            // Договор проверяем повторно: финальный запрос — единственный, который сохраняет данные
-            $rules = array_merge($signed_contract ? [] : $this->contractRules(), [
+            // Стороны и договор проверяем повторно: финальный запрос — единственный,
+            // который сохраняет данные, и прийти он может в обход шагов 1 и 3
+            $rules = array_merge($this->partiesRules($request, $signed_contract), $signed_contract ? [] : $this->contractRules(), [
                 // Медиатор проверяется и здесь: финальный запрос — единственный, который сохраняет данные
                 'mediator_id' => $this->mediatorRules($signed_contract, $request['agreement_parties'] ?? []),
                 'agreement_type_id' => 'required|numeric',
@@ -1242,6 +1135,135 @@ class AgreementController extends Controller
         ->value('user_id');
 
         return $contract;
+    }
+
+    /**
+     * Правила проверки сторон (шаг 1): число сторон, обязательные поля, участие в договоре,
+     * уникальность ИИН сторон, представитель — не сторона.
+     * Применяются и на шаге 4: финальный запрос — единственный, который сохраняет данные,
+     * и прийти он может в обход шага 1.
+     */
+    private function partiesRules(Request $request, $signed_contract)
+    {
+        $rules = [];
+
+        // Не меньше двух сторон и разумный предел — ради читаемости PDF и подписания
+        $rules['agreement_parties'] = [
+            'required',
+            'array',
+            function ($attribute, $value, $fail) {
+                // Не массив — об этом уже сообщило правило array
+                if (!is_array($value)) {
+                    return;
+                }
+
+                if (count($value) < 2) {
+                    $fail(__('agreement.parties_min', ['min' => 2]));
+                } elseif (count($value) > self::MAX_PARTIES) {
+                    $fail(__('agreement.parties_max', ['max' => self::MAX_PARTIES]));
+                }
+            },
+        ];
+
+        // Дальше перебираем стороны — без массива сторон проверять нечего
+        // (правило выше само отклонит запрос)
+        if (!is_array($request['agreement_parties'])) {
+            return $rules;
+        }
+
+        $mediationContractIncludes = false; // Флаг для проверки одной из сторон на медиативный договор
+
+        foreach ($request['agreement_parties'] as $index => $party) {
+            if (isset($party['data']['contract']['includes']) && $party['data']['contract']['includes'] === true) {
+                    $mediationContractIncludes = true;
+                    break;
+            }
+        }
+
+        // У подписанного договора состав сторон зафиксирован — флаги участия не важны
+        if($mediationContractIncludes === false && !$signed_contract){
+            $rules = array_merge($rules, [
+                "contract.includes" => 'required',
+            ]);
+        }
+
+        foreach ($request['agreement_parties'] as $index => $party) {
+            $rules = array_merge($rules, [
+                "agreement_parties.$index.data.is_legal" => 'required|boolean',
+                "agreement_parties.$index.first_name" => 'required|string',
+                "agreement_parties.$index.last_name" => 'required|string',
+                "agreement_parties.$index.iin" => ['required', 'string', 'size:12'],
+                "agreement_parties.$index.data.phone" => 'required|regex:/^((?!_).)*$/s',
+                "agreement_parties.$index.data.location.id" => 'required|numeric',
+                "agreement_parties.$index.data.location.street" => 'required|string|between:2,100',
+                "agreement_parties.$index.data.location.house" => 'required',
+
+                "agreement_parties.$index.data.location.village" =>
+                    "nullable|required_if:agreement_parties.$index.data.location.is_district,true|string",
+
+                "agreement_parties.$index.data.legal_form_id" =>
+                    "nullable|required_if:agreement_parties.$index.data.is_legal,true|numeric",
+
+                "agreement_parties.$index.data.post_type_id" =>
+                    "nullable|required_if:agreement_parties.$index.data.is_legal,true|numeric",
+
+                "agreement_parties.$index.data.bin" =>
+                    "nullable|required_if:agreement_parties.$index.data.is_legal,true|string|size:12",
+
+                "agreement_parties.$index.data.company_name" =>
+                    "nullable|required_if:agreement_parties.$index.data.is_legal,true|string",
+
+                "agreement_parties.$index.data.company_location.id" =>
+                    "nullable|required_if:agreement_parties.$index.data.is_legal,true|numeric",
+
+                "agreement_parties.$index.data.company_location.village" =>
+                    "nullable|required_if:agreement_parties.$index.data.company_location.is_district,true|string",
+
+                "agreement_parties.$index.data.company_location.street" =>
+                    "nullable|required_if:agreement_parties.$index.data.is_legal,true|string|between:2,100",
+
+                "agreement_parties.$index.data.company_location.building" =>
+                    "nullable|required_if:agreement_parties.$index.data.is_legal,true",
+            ]);
+
+            if(isset($party['data']['attorney']) && $request->agreement_parties[$index]['data']['attorney']['includes'] === true){
+                $rules = array_merge($rules, [
+                    "agreement_parties.$index.data.attorney.type_id" => 'required|numeric',
+                    "agreement_parties.$index.data.attorney.num" => 'required',
+                    "agreement_parties.$index.data.attorney.date" => 'required|date',
+                    "agreement_parties.$index.data.attorney.person.first_name" => 'required|string',
+                    "agreement_parties.$index.data.attorney.person.last_name" => 'required|string',
+                    "agreement_parties.$index.data.attorney.person.iin" => ['required', 'string', 'size:12'],
+                    "agreement_parties.$index.data.attorney.person.data.phone" => 'required|regex:/^((?!_).)*$/s',
+                    "agreement_parties.$index.data.attorney.person.data.location.id" => 'required|numeric',
+                    "agreement_parties.$index.data.attorney.person.data.location.street" => 'required|string|between:2,100',
+                    "agreement_parties.$index.data.attorney.person.data.location.house" => 'required',
+                ]);
+            }
+        }
+
+        // Один человек — одна роль: стороны не повторяются, представитель — не сторона
+        $party_iins = $this->partyIins($request['agreement_parties']);
+
+        foreach ($request['agreement_parties'] as $index => $party) {
+            $iin = (string) ($party['iin'] ?? '');
+
+            if ($iin !== '' && $party_iins[$iin] !== $index) {
+                $rules["agreement_parties.$index.iin"][] = function ($attribute, $value, $fail) use ($party_iins, $iin) {
+                    $fail(__('agreement.party_duplicate', ['num' => $party_iins[$iin] + 1]));
+                };
+            }
+
+            $attorney_iin = (string) ($party['data']['attorney']['person']['iin'] ?? '');
+
+            if (($party['data']['attorney']['includes'] ?? false) === true && $attorney_iin !== '' && isset($party_iins[$attorney_iin])) {
+                $rules["agreement_parties.$index.data.attorney.person.iin"][] = function ($attribute, $value, $fail) use ($party_iins, $attorney_iin) {
+                    $fail(__('agreement.attorney_is_party', ['num' => $party_iins[$attorney_iin] + 1]));
+                };
+            }
+        }
+
+        return $rules;
     }
 
     // Медиаторы, которых можно выбрать: активная запись медиатора и активный пользователь
