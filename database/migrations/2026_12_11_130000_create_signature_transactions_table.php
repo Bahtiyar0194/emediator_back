@@ -11,10 +11,9 @@ use Illuminate\Support\Facades\DB;
  * Одна подпись — один заключённый документ (соглашение вместе с договором медиации).
  * Баланс — сумма amount по пользователю:
  *   welcome  +3  бесплатные подписи при старте (один раз)
- *   purchase +N  оплаченный пакет (начисляет администратор)
+ *   purchase +N  оплаченный пакет (начисляет администратор по заказу)
  *   grant    +N  подарок / бонус от администратора
- *   reserve  −1  резерв при создании соглашения (израсходована, когда все подписали)
- *   release  +1  возврат резерва за соглашение, которое так и не подписали
+ *   spend    −1  соглашение подписано всеми (медиатор подписывает последним)
  *   adjust   ±N  исправление администратором
  */
 class CreateSignatureTransactionsTable extends Migration
@@ -32,8 +31,6 @@ class CreateSignatureTransactionsTable extends Migration
             $table->integer('amount');
             $table->integer('agreement_id')->unsigned()->nullable();
             $table->foreign('agreement_id')->references('agreement_id')->on('agreements')->onDelete('set null');
-            // Резерв, по которому сделан возврат (release)
-            $table->integer('released_id')->unsigned()->nullable();
             $table->string('comment', 255)->nullable();
             $table->integer('created_by')->unsigned()->nullable();
             $table->timestamps();

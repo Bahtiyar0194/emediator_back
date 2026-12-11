@@ -100,11 +100,20 @@ Route::group([
         'middleware' => ['auth:sanctum'],
     ], function ($router) {
         Route::get('/me', [BillingController::class, 'me']);
+        Route::post('/order', [BillingController::class, 'order']);
+        Route::post('/order/{order_id}/cancel', [BillingController::class, 'cancelOwn']);
 
         Route::group(['middleware' => ['admin']], function () {
             Route::get('/user/{user_id}', [BillingController::class, 'user']);
             Route::post('/add', [BillingController::class, 'add']);
-            Route::post('/release/{transaction_id}', [BillingController::class, 'release']);
+            Route::get('/orders', [BillingController::class, 'orders']);
+            Route::get('/orders/pending-count', [BillingController::class, 'pendingCount']);
+            Route::post('/orders/{order_id}/approve', [BillingController::class, 'approve']);
+            Route::post('/orders/{order_id}/cancel', [BillingController::class, 'cancel']);
+            Route::get('/packages', [BillingController::class, 'packages']);
+            Route::post('/packages', [BillingController::class, 'savePackage']);
+            Route::post('/packages/{package_id}', [BillingController::class, 'savePackage']);
+            Route::post('/packages/{package_id}/delete', [BillingController::class, 'deletePackage']);
         });
     });
 

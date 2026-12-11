@@ -67,6 +67,11 @@ class AuthController extends Controller
             return response()->json(['code' => 4572, 'message' => __('agreement.mediator_signs_last')], 409);
         }
 
+        // Подпись медиатора завершает соглашение и списывает подпись из пакета — без подписей нельзя
+        if (!$isAuth && $this->mediatorHasNoSignatures(auth('sanctum')->user(), $validated['data'])) {
+            return response()->json(['code' => 'no_signatures', 'message' => __('billing.no_signatures')], 409);
+        }
+
         // Вход: ключ — HMAC от nonce. Подпись документа: случайный ключ на каждую попытку —
         // по нему возврат из приложения eGov (/dashboard?d=) узнаёт свой документ и результат
         $cryptedData = $isAuth
@@ -143,6 +148,10 @@ class AuthController extends Controller
 
             if ($attempt && $this->mediatorMustWait(auth('sanctum')->user(), $attempt->document_uuid)) {
                 return response()->json(['code' => 4572, 'message' => __('agreement.mediator_signs_last')], 409);
+            }
+
+            if ($attempt && $this->mediatorHasNoSignatures(auth('sanctum')->user(), $attempt->document_uuid)) {
+                return response()->json(['code' => 'no_signatures', 'message' => __('billing.no_signatures')], 409);
             }
 
             $fileData = $document;
@@ -625,6 +634,12 @@ class AuthController extends Controller
     private function mediatorMustWait($user, $uuid)
     {
         return $user && app(AgreementService::class)->mediatorMustWaitByUuid($user->user_id, $uuid);
+    }
+
+    // Медиатор подписывает соглашение, а подписей в пакете нет
+    private function mediatorHasNoSignatures($user, $uuid)
+    {
+        return $user && app(\App\Services\SignatureBalance::class)->blocksMediatorSigningByUuid($user->user_id, $uuid);
     }
 
     // Сторона документа (соглашения или договора по его uuid) или её представитель

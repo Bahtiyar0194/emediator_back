@@ -20,6 +20,7 @@ use App\Models\CustomMediationContractTemplate;
 
 use App\Models\MediationContract;
 use App\Models\MediationContractParty;
+use App\Services\SignatureBalance;
 
 use SimpleSoftwareIO\QrCode\Facades\QrCode;
 use Illuminate\Support\Facades\Http;
@@ -577,6 +578,8 @@ class AgreementController extends Controller
             'agreements.data',
             'agreements.lang',
             'agreements.sigex_document_id',
+            // Платное соглашение: подпись медиатора спишет подпись из пакета
+            'agreements.signature_required',
             'custom_agreement_templates.template_name',
             'initiator.first_name as initiator_first_name',
             'initiator.last_name as initiator_last_name',
@@ -721,19 +724,6 @@ class AgreementController extends Controller
                     'message' => __('agreement.edit_forbidden_signed')
                 ], 403);
             }
-        }
-
-        // Новое соглашение медиатора стоит одну подпись из пакета: без подписей
-        // останавливаем уже на первом шаге, а не после заполнения всего мастера.
-        // Редактирование уже созданного соглашения бесплатно
-        $signatureBalance = app(\App\Services\SignatureBalance::class);
-        $paysWithSignature = !isset($request->uuid) && $signatureBalance->isPayer(auth()->user());
-
-        if ($paysWithSignature && $signatureBalance->balance(auth()->id()) < 1) {
-            return response()->json([
-                'code' => 'no_signatures',
-                'message' => __('billing.no_signatures'),
-            ], 422);
         }
 
         // Договор, который подписала хотя бы одна сторона, при редактировании соглашения
@@ -1027,19 +1017,12 @@ class AgreementController extends Controller
                     }
                 }
 
+                // Новое соглашение платное: когда его подпишут все, у медиатора спишется
+                // подпись из пакета (если он платит подписями). Создавать можно без ограничений
+                $new_agreement->signature_required = true;
+
                 $new_agreement->save();
                 $uuid = $new_agreement->uuid;
-
-                // Резерв подписи — в той же транзакции: подписи кончились
-                // (например, параллельно создали другое соглашение) — ничего не сохраняем
-                if ($paysWithSignature && !$signatureBalance->reserve(auth()->id(), $new_agreement->agreement_id)) {
-                    DB::rollBack();
-
-                    return response()->json([
-                        'code' => 'no_signatures',
-                        'message' => __('billing.no_signatures'),
-                    ], 422);
-                }
             }
 
             $agreement_id = isset($edit_agreement) ? $edit_agreement->agreement_id : $new_agreement->agreement_id;
@@ -1728,6 +1711,11 @@ class AgreementController extends Controller
             return response()->json(['code' => 4572, 'message' => __('agreement.mediator_signs_last')], 409);
         }
 
+        // Его подпись завершает соглашение и списывает подпись из пакета — без подписей нельзя
+        if ($mode === 'agreement' && app(SignatureBalance::class)->blocksMediatorSigning(auth()->id(), $agreement)) {
+            return response()->json(['code' => 'no_signatures', 'message' => __('billing.no_signatures')], 409);
+        }
+
         return $this->signDocument($agreement->uuid, $mode, $request->input('signature'), $request->input('lang'));
     }
 
@@ -2127,6 +2115,11 @@ class AgreementController extends Controller
         }
 
         $document->save();
+
+        // Соглашение подписано всеми — списываем подпись из пакета медиатора (один раз)
+        if ($document instanceof Agreement) {
+            app(SignatureBalance::class)->chargeSignedAgreement($document);
+        }
     }
 
     private function generateDocument($type, $agreement, $language)

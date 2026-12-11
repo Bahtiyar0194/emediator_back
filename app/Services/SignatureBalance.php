@@ -2,16 +2,22 @@
 
 namespace App\Services;
 
+use App\Models\Agreement;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 
 /**
  * Пакеты подписей медиаторов (журнал — signature_transactions, см. миграцию).
  *
- * Платит медиатор, который сам создаёт соглашение: при создании резервируется
- * одна подпись. Израсходованной она считается, когда все стороны подписали
- * (статус 13); пока нет — администратор может вернуть её на баланс.
- * Администраторы и обычные пользователи создают соглашения бесплатно.
+ * Одна подпись — один заключённый документ: соглашение, подписанное всеми.
+ * Медиатор подписывает соглашение последним (AgreementService::mediatorMustWait),
+ * поэтому его подпись завершает документ:
+ *   — без подписей в пакете подписать соглашение медиатор не может (blocksMediatorSigning);
+ *   — когда соглашение подписано всеми, списывается одна подпись (chargeSignedAgreement).
+ * Создавать соглашения можно без ограничений; сорвавшиеся сделки ничего не стоят.
+ *
+ * Платит медиатор соглашения (не администратор). Соглашения, созданные до запуска
+ * пакетов (agreements.signature_required = 0), бесплатны.
  */
 class SignatureBalance
 {
@@ -21,7 +27,7 @@ class SignatureBalance
     // Начисления, которые делает администратор вручную
     const ADMIN_TYPES = ['purchase', 'grant', 'adjust'];
 
-    // Нужно ли пользователю платить подписью за новое соглашение
+    // Платит ли пользователь подписями за свои соглашения
     public function isPayer(User $user): bool
     {
         return $user->hasRole('mediator') && !$user->hasRole(['super_admin', 'admin']);
@@ -32,24 +38,105 @@ class SignatureBalance
         return (int) DB::table('signature_transactions')->where('user_id', $userId)->sum('amount');
     }
 
-    /**
-     * Резерв подписи за новое соглашение. Вызывать внутри транзакции сохранения:
-     * строка пользователя блокируется, чтобы два одновременных запроса не
-     * потратили одну и ту же последнюю подпись.
-     *
-     * @return bool false — подписей нет, соглашение создавать нельзя
-     */
-    public function reserve(int $userId, int $agreementId): bool
+    // Были ли начисления от администратора (покупка, подарок, исправление)
+    public function hasTopUps(int $userId): bool
     {
-        DB::table('users')->where('user_id', $userId)->lockForUpdate()->first();
+        return DB::table('signature_transactions')
+            ->where('user_id', $userId)
+            ->whereIn('type', self::ADMIN_TYPES)
+            ->exists();
+    }
 
-        if ($this->balance($userId) < 1) {
+    /**
+     * Кто платит за соглашение: медиатор соглашения, если он платит подписями
+     * и соглашение создано после запуска пакетов. null — соглашение бесплатное.
+     */
+    public function payerFor(Agreement $agreement): ?User
+    {
+        if (!$agreement->signature_required) {
+            return null;
+        }
+
+        $mediatorId = DB::table('agreement_parties')
+            ->where('agreement_id', $agreement->agreement_id)
+            ->where('is_mediator', 1)
+            ->value('user_id');
+
+        $mediator = $mediatorId ? User::find($mediatorId) : null;
+
+        return $mediator && $this->isPayer($mediator) ? $mediator : null;
+    }
+
+    // Подпись за соглашение уже списана
+    public function isCharged(int $agreementId): bool
+    {
+        return DB::table('signature_transactions')
+            ->where('agreement_id', $agreementId)
+            ->where('type', 'spend')
+            ->exists();
+    }
+
+    /**
+     * Нельзя подписать соглашение за медиатора: подписей в пакете нет.
+     * $signerId — кто подписывает; проверка касается только подписи за медиатора
+     * (сам медиатор или его представитель). Стороны подписывают всегда.
+     */
+    public function blocksMediatorSigning(int $signerId, Agreement $agreement): bool
+    {
+        $signsForMediator = DB::table('agreement_parties')
+            ->where('agreement_id', $agreement->agreement_id)
+            ->where('is_mediator', 1)
+            ->whereNull('sigex_sign_id')
+            ->whereRaw('COALESCE(representative_id, user_id) = ?', [$signerId])
+            ->exists();
+
+        if (!$signsForMediator) {
             return false;
         }
 
-        $this->insert($userId, 'reserve', -1, ['agreement_id' => $agreementId]);
+        $payer = $this->payerFor($agreement);
 
-        return true;
+        if (!$payer || $this->isCharged($agreement->agreement_id)) {
+            return false;
+        }
+
+        return $this->balance($payer->user_id) < 1;
+    }
+
+    // То же по uuid из QR-подписи: uuid соглашения (договор медиации подписывается бесплатно)
+    public function blocksMediatorSigningByUuid(int $signerId, ?string $uuid): bool
+    {
+        $agreement = $uuid ? Agreement::where('uuid', $uuid)->first() : null;
+
+        return $agreement ? $this->blocksMediatorSigning($signerId, $agreement) : false;
+    }
+
+    /**
+     * Соглашение подписано всеми — списываем одну подпись у медиатора.
+     * Повторный вызов (повторная синхронизация подписей) второй раз не списывает:
+     * строка медиатора блокируется, проверка и запись — в одной транзакции.
+     */
+    public function chargeSignedAgreement(Agreement $agreement): void
+    {
+        if ((int) $agreement->status_type_id !== self::STATUS_SIGNED) {
+            return;
+        }
+
+        $payer = $this->payerFor($agreement);
+
+        if (!$payer) {
+            return;
+        }
+
+        DB::transaction(function () use ($payer, $agreement) {
+            DB::table('users')->where('user_id', $payer->user_id)->lockForUpdate()->first();
+
+            if ($this->isCharged($agreement->agreement_id)) {
+                return;
+            }
+
+            $this->insert($payer->user_id, 'spend', -1, ['agreement_id' => $agreement->agreement_id]);
+        });
     }
 
     // Стартовые подписи — один раз на пользователя
@@ -66,50 +153,33 @@ class SignatureBalance
     }
 
     // Начисление администратором: оплаченный пакет, подарок или исправление
-    public function add(int $userId, string $type, int $amount, ?string $comment, int $adminId): void
+    public function add(int $userId, string $type, int $amount, ?string $comment, int $adminId): int
     {
-        $this->insert($userId, $type, $amount, ['comment' => $comment, 'created_by' => $adminId]);
+        return $this->insert($userId, $type, $amount, ['comment' => $comment, 'created_by' => $adminId]);
     }
 
     /**
-     * Возврат подписи за соглашение, которое не подписали все стороны.
-     *
-     * @return string|null причина отказа (ключ перевода) или null — вернули
+     * Соглашения медиатора, за которые ещё предстоит заплатить подписью:
+     * платные, ещё не подписаны всеми. Нужно, чтобы предупредить заранее,
+     * если подписей меньше, чем соглашений в работе.
      */
-    public function release(int $reserveId, int $adminId): ?string
+    public function openAgreements(int $userId): int
     {
-        return DB::transaction(function () use ($reserveId, $adminId) {
-            $reserve = DB::table('signature_transactions')->where('id', $reserveId)->lockForUpdate()->first();
-
-            if (!$reserve || $reserve->type !== 'reserve') {
-                return 'billing.release_not_found';
-            }
-
-            if (DB::table('signature_transactions')->where('released_id', $reserveId)->exists()) {
-                return 'billing.release_already';
-            }
-
-            $status = $reserve->agreement_id
-                ? DB::table('agreements')->where('agreement_id', $reserve->agreement_id)->value('status_type_id')
-                : null;
-
-            if ((int) $status === self::STATUS_SIGNED) {
-                return 'billing.release_signed';
-            }
-
-            $this->insert($reserve->user_id, 'release', 1, [
-                'agreement_id' => $reserve->agreement_id,
-                'released_id' => $reserveId,
-                'created_by' => $adminId,
-            ]);
-
-            return null;
-        });
+        return DB::table('agreements as a')
+            ->join('agreement_parties as p', function ($join) use ($userId) {
+                $join->on('p.agreement_id', '=', 'a.agreement_id')
+                    ->where('p.is_mediator', '=', 1)
+                    ->where('p.user_id', '=', $userId);
+            })
+            ->where('a.signature_required', 1)
+            ->where('a.status_type_id', '!=', self::STATUS_SIGNED)
+            ->distinct()
+            ->count('a.agreement_id');
     }
 
     /**
      * Сводка для кабинета медиатора и карточки в админке:
-     * баланс, сколько в резерве (соглашения ещё подписывают), израсходовано и история.
+     * баланс, сколько израсходовано, сколько соглашений в работе и история.
      */
     public function summary(int $userId, int $historyLimit = 50): array
     {
@@ -119,26 +189,13 @@ class SignatureBalance
             ->where('t.user_id', $userId)
             ->orderByDesc('t.id')
             ->select(
-                't.id', 't.type', 't.amount', 't.comment', 't.created_at', 't.released_id',
-                'a.uuid as agreement_uuid', 'a.status_type_id as agreement_status',
+                't.id', 't.type', 't.amount', 't.comment', 't.created_at',
+                'a.uuid as agreement_uuid',
                 'admin.last_name as admin_last_name', 'admin.first_name as admin_first_name'
             )
             ->get();
 
-        $released = $rows->where('type', 'release')->pluck('released_id')->filter()->all();
-
-        $state = function ($row) use ($released) {
-            if ($row->type !== 'reserve') {
-                return null;
-            }
-            if (in_array($row->id, $released)) {
-                return 'released';
-            }
-
-            return (int) $row->agreement_status === self::STATUS_SIGNED ? 'spent' : 'reserved';
-        };
-
-        $history = $rows->map(function ($row) use ($state) {
+        $history = $rows->map(function ($row) {
             return [
                 'id' => $row->id,
                 'type' => $row->type,
@@ -146,7 +203,6 @@ class SignatureBalance
                 'comment' => $row->comment,
                 'created_at' => $row->created_at,
                 'agreement_uuid' => $row->agreement_uuid,
-                'state' => $state($row),
                 'admin' => $row->admin_last_name
                     ? trim($row->admin_last_name . ' ' . mb_substr((string) $row->admin_first_name, 0, 1) . '.')
                     : null,
@@ -155,8 +211,8 @@ class SignatureBalance
 
         return [
             'balance' => (int) $rows->sum('amount'),
-            'reserved' => $history->where('state', 'reserved')->count(),
-            'spent' => $history->where('state', 'spent')->count(),
+            'spent' => $rows->where('type', 'spend')->count(),
+            'open' => $this->openAgreements($userId),
             'history' => $history->take($historyLimit)->values(),
         ];
     }
@@ -175,11 +231,11 @@ class SignatureBalance
             ->all();
     }
 
-    private function insert(int $userId, string $type, int $amount, array $extra = []): void
+    private function insert(int $userId, string $type, int $amount, array $extra = []): int
     {
         $now = now();
 
-        DB::table('signature_transactions')->insert(array_merge([
+        return (int) DB::table('signature_transactions')->insertGetId(array_merge([
             'user_id' => $userId,
             'type' => $type,
             'amount' => $amount,
