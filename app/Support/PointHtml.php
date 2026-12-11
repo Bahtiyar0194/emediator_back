@@ -69,6 +69,68 @@ class PointHtml
         return $result;
     }
 
+    /**
+     * Пункт для пункта списка в PDF: очищенный HTML, где первый абзац развёрнут.
+     *
+     * Номер пункта («1.») — это ::before у <li>. Если текст начинается с блочного <p>
+     * (редактор всегда оборачивает текст в абзац, часто с style="text-align: …"),
+     * абзац уходит на новую строку и номер остаётся один. Первый абзац снимаем
+     * при любых атрибутах; его выравнивание не теряется — у пункта по умолчанию justify.
+     * Остальные абзацы остаются блоками, как в редакторе.
+     */
+    public static function forListItem($html)
+    {
+        $html = self::clean($html);
+
+        if (!preg_match('/^\s*<p[\s>]/i', $html)) {
+            return $html;
+        }
+
+        $document = new DOMDocument('1.0', 'UTF-8');
+
+        $previous = libxml_use_internal_errors(true);
+        $document->loadHTML(
+            '<?xml encoding="UTF-8"><div id="point-root">' . $html . '</div>',
+            LIBXML_HTML_NOIMPLIED | LIBXML_HTML_NODEFDTD | LIBXML_NONET
+        );
+        libxml_clear_errors();
+        libxml_use_internal_errors($previous);
+
+        $root = $document->getElementById('point-root');
+
+        if (!$root) {
+            return $html;
+        }
+
+        // Первый элемент, перед которым только пробелы
+        $first = null;
+        foreach ($root->childNodes as $child) {
+            if ($child instanceof DOMElement) {
+                $first = $child;
+                break;
+            }
+            if (trim($child->textContent) !== '') {
+                return $html;
+            }
+        }
+
+        if (!$first || strtolower($first->tagName) !== 'p') {
+            return $html;
+        }
+
+        while ($first->firstChild) {
+            $root->insertBefore($first->firstChild, $first);
+        }
+        $root->removeChild($first);
+
+        $result = '';
+        foreach ($root->childNodes as $child) {
+            $result .= $document->saveHTML($child);
+        }
+
+        return trim($result);
+    }
+
     // Пункты деревом: [{content, children: [...]}, ...] (массивы или объекты)
     public static function cleanPoints($points)
     {

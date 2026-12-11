@@ -1,10 +1,10 @@
 @foreach($points as $point)
     <li>
+        {{-- Первый абзац развёрнут — иначе номер пункта остаётся на отдельной строке --}}
         {!! preg_replace(
-            ['/^<p>(.*?)<\/p>/is', '/<table[^>]*>/is'], 
-            ['$1', '<table class="bordered" style="margin-top: 10px">'], 
-            \App\Support\PointHtml::clean($point->content), 
-            1
+            '/<table[^>]*>/is',
+            '<table class="bordered" style="margin-top: 10px">',
+            \App\Support\PointHtml::forListItem($point->content)
         ) !!}
 
         @if(!empty($point->children))
