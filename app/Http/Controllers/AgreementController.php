@@ -723,6 +723,19 @@ class AgreementController extends Controller
             }
         }
 
+        // Новое соглашение медиатора стоит одну подпись из пакета: без подписей
+        // останавливаем уже на первом шаге, а не после заполнения всего мастера.
+        // Редактирование уже созданного соглашения бесплатно
+        $signatureBalance = app(\App\Services\SignatureBalance::class);
+        $paysWithSignature = !isset($request->uuid) && $signatureBalance->isPayer(auth()->user());
+
+        if ($paysWithSignature && $signatureBalance->balance(auth()->id()) < 1) {
+            return response()->json([
+                'code' => 'no_signatures',
+                'message' => __('billing.no_signatures'),
+            ], 422);
+        }
+
         // Договор, который подписала хотя бы одна сторона, при редактировании соглашения
         // сохраняется как есть: не пересоздаётся, его текст, суммы и стороны не меняются.
         $signed_contract = isset($editable_agreement)
@@ -1016,6 +1029,17 @@ class AgreementController extends Controller
 
                 $new_agreement->save();
                 $uuid = $new_agreement->uuid;
+
+                // Резерв подписи — в той же транзакции: подписи кончились
+                // (например, параллельно создали другое соглашение) — ничего не сохраняем
+                if ($paysWithSignature && !$signatureBalance->reserve(auth()->id(), $new_agreement->agreement_id)) {
+                    DB::rollBack();
+
+                    return response()->json([
+                        'code' => 'no_signatures',
+                        'message' => __('billing.no_signatures'),
+                    ], 422);
+                }
             }
 
             $agreement_id = isset($edit_agreement) ? $edit_agreement->agreement_id : $new_agreement->agreement_id;

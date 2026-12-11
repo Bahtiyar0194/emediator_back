@@ -393,6 +393,13 @@ class UserController extends Controller
             $user_role->save();
         }
 
+        // Новый медиатор получает стартовые подписи (один раз; администраторам не нужны)
+        $balance = app(\App\Services\SignatureBalance::class);
+
+        if ($balance->isPayer($user->fresh())) {
+            $balance->giveWelcome($user->user_id);
+        }
+
         // Запись медиатора обновляем, а не пересоздаём: иначе при каждом сохранении
         // карточки сбрасывались статус в реестре и дата появления медиатора
         $mediators = Mediator::where('user_id', $user->user_id)->orderBy('id')->get();

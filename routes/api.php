@@ -9,6 +9,7 @@ use App\Http\Controllers\LocationController;
 use App\Http\Controllers\DocumentController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\AgreementController;
+use App\Http\Controllers\BillingController;
 /*
 |--------------------------------------------------------------------------
 | API Routes
@@ -90,6 +91,20 @@ Route::group([
             Route::post('/sign/{uuid}', [AgreementController::class, 'sign']);
             Route::post('/get/{uuid}', [AgreementController::class, 'get_agreement']);
             Route::get('/cms/{type}/{uuid}', [AgreementController::class, 'get_cms_file']);
+        });
+    });
+
+    // Пакеты подписей: свой баланс — любому вошедшему, начисления — только администратор
+    Route::group([
+        'prefix' => 'billing',
+        'middleware' => ['auth:sanctum'],
+    ], function ($router) {
+        Route::get('/me', [BillingController::class, 'me']);
+
+        Route::group(['middleware' => ['admin']], function () {
+            Route::get('/user/{user_id}', [BillingController::class, 'user']);
+            Route::post('/add', [BillingController::class, 'add']);
+            Route::post('/release/{transaction_id}', [BillingController::class, 'release']);
         });
     });
 

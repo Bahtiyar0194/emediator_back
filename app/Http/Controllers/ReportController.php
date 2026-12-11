@@ -131,6 +131,24 @@ class ReportController extends Controller
             })
             ->values();
 
+        // Остаток подписей в пакете (у администраторов пакета нет — null)
+        $balanceService = app(\App\Services\SignatureBalance::class);
+        $balances = $balanceService->balances($rows->pluck('user_id')->all());
+        $admins = DB::table('users_roles as r')
+            ->join('types_of_user_roles as t', 't.role_type_id', '=', 'r.role_type_id')
+            ->whereIn('t.role_type_slug', ['super_admin', 'admin'])
+            ->pluck('r.user_id')
+            ->map(function ($id) {
+                return (int) $id;
+            })
+            ->all();
+
+        $rows = $rows->map(function ($row) use ($balances, $admins) {
+            $row['balance'] = in_array((int) $row['user_id'], $admins, true) ? null : ($balances[$row['user_id']] ?? 0);
+
+            return $row;
+        });
+
         $activeNow = $rows->where('signed_in_month', '>', 0)->pluck('user_id');
         $activePrev = $rows->where('signed_prev_month', '>', 0)->pluck('user_id');
 
