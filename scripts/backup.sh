@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 #
-# Резервная копия E-Mediator: база MySQL, PDF-документы (storage/app/public) и .env.
+# Резервная копия E-Mediator: база MySQL, PDF-документы (storage/app/private — зашифрованные,
+# storage/app/public — старые открытые и публичные файлы) и .env.
 #
-# .env обязателен: в нём APP_KEY, которым зашифрованы данные пользователей (users.data).
-# Без него восстановленную базу не расшифровать.
+# .env обязателен: в нём APP_KEY, которым зашифрованы данные в базе и PDF-документы.
+# Без него восстановленные базу и документы не расшифровать.
 #
 # Копия шифруется паролем (gpg, AES-256) — в ней персональные данные сторон.
 # Пароль храните ещё и вне сервера (менеджер паролей): если сервер пропадёт вместе
@@ -105,8 +106,10 @@ cp "$APP_DIR/.env" "$WORK/data/env"
 } > "$WORK/data/backup-info.txt"
 
 log "Архив и шифрование"
-# В архиве: database.sql, env, backup-info.txt и папка public (документы)
-tar -czf - -C "$WORK/data" . -C "$APP_DIR/storage/app" public \
+# В архиве: database.sql, env, backup-info.txt, папки public и private (документы)
+STORAGE_DIRS=(public)
+[ -d "$APP_DIR/storage/app/private" ] && STORAGE_DIRS+=(private)
+tar -czf - -C "$WORK/data" . -C "$APP_DIR/storage/app" "${STORAGE_DIRS[@]}" \
     | gpg --batch --yes --quiet --pinentry-mode loopback \
         --passphrase-file "$PASS_FILE" \
         --symmetric --cipher-algo AES256 \

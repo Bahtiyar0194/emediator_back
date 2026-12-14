@@ -19,6 +19,7 @@ use App\Models\MediationContract;
 use Illuminate\Support\Str;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\File;
+use App\Support\DocumentFiles;
 use Illuminate\Database\QueryException;
 use App\Models\AgreementParty;
 use App\Models\MediationContractParty;
@@ -82,7 +83,7 @@ class AuthController extends Controller
             $sigex = Http::acceptJson()->timeout(20)->post(Config::get('constants.sigex_api').'/egovQr', [
                 'description' => 'Authentication Emediator.kz',
                 'whenDone' => [
-                    'backUrl' => $isAuth ? env('FRONTEND_URL') . '/auth?t='.$cryptedData : env('FRONTEND_URL') . '/dashboard?d='.$cryptedData
+                    'backUrl' => $isAuth ? config('app.frontend_url') . '/auth?t='.$cryptedData : config('app.frontend_url') . '/dashboard?d='.$cryptedData
                 ]
             ]);
         } catch (\Throwable $e) {
@@ -679,11 +680,10 @@ class AuthController extends Controller
         }
 
         $uuid = $attempt->document_uuid;
-        $path = Agreement::where('uuid', $uuid)->exists()
-            ? storage_path("app/public/agreements/original/{$uuid}.pdf")
-            : storage_path("app/public/agreements/contracts/original/{$uuid}.pdf");
+        $type = Agreement::where('uuid', $uuid)->exists() ? 'agreement' : 'contract';
+        $bytes = DocumentFiles::get($type, 'original', $uuid);
 
-        return File::exists($path) ? base64_encode(File::get($path)) : null;
+        return $bytes === null ? null : base64_encode($bytes);
     }
 
     // ФИО из сертификата: SURNAME — фамилия (может быть из нескольких слов),

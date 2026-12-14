@@ -41,6 +41,7 @@ use Carbon\Carbon;
 use App\Services\LocationService;
 use App\Services\AgreementService;
 use App\Support\PointHtml;
+use App\Support\DocumentFiles;
 use App\Exceptions\SigexException;
 
 use Illuminate\Http\Request;
@@ -1036,9 +1037,7 @@ class AgreementController extends Controller
                     MediationContract::where('agreement_id', $edit_agreement->agreement_id)
                     ->get()
                     ->each(function ($contract) use (&$filesToDelete) {
-                        foreach (['original', 'signed'] as $type) {
-                            $filesToDelete[] = storage_path("app/public/agreements/contracts/{$type}/{$contract->uuid}.pdf");
-                        }
+                        $filesToDelete[] = $contract->uuid;
                     });
 
                     MediationContract::where('agreement_id', $edit_agreement->agreement_id)->delete();
@@ -1136,10 +1135,9 @@ class AgreementController extends Controller
                 throw $e;
             }
 
-            foreach ($filesToDelete as $path) {
-                if (File::exists($path)) {
-                    File::delete($path);
-                }
+            // Файлы удалённых договоров медиации — после фиксации транзакции
+            foreach ($filesToDelete as $contractUuid) {
+                DocumentFiles::deleteAll('contract', $contractUuid);
             }
 
             return response()->json([
@@ -1767,14 +1765,14 @@ class AgreementController extends Controller
                 ]);
 
                 $documentId = $responseData['documentId'];
-                $filePath = $this->getFilePath($type, $document->uuid);
+                $fileBytes = DocumentFiles::get($type, 'original', $document->uuid);
 
-                if (!File::exists($filePath)) {
+                if ($fileBytes === null) {
                     DB::rollBack();
                     return response()->json(['status' => 'error', 'message' => 'File not found'], 404);
                 }
 
-                $this->sigexUpload($apiUrl, $documentId, $filePath);
+                $this->sigexUpload($apiUrl, $documentId, $fileBytes);
 
                 $document->sigex_document_id = $documentId;
                 $document->save();
@@ -1857,17 +1855,17 @@ class AgreementController extends Controller
         [$document, $parties, $model, $type] = $this->resolveContext($request->type, $agreement, $contract);
 
         if($document->sigex_document_id){
-            $filePath = $this->getFilePath($type, $document->uuid);
+            $fileBytes = DocumentFiles::get($type, 'original', $document->uuid);
 
-            if (!File::exists($filePath)) {
+            if ($fileBytes === null) {
                 return response()->json(['status' => 'error', 'message' => 'File not found'], 404);
             }
 
             $response = Http::withHeaders([
                 'Content-Type' => 'application/octet-stream',
-                'Content-Length' => filesize($filePath),
+                'Content-Length' => strlen($fileBytes),
             ])->withBody(
-                file_get_contents($filePath),
+                $fileBytes,
                 'application/octet-stream'
             )->post($api_url.'/'.$document->sigex_document_id.'/buildEzSigner');
 
@@ -2056,13 +2054,13 @@ class AgreementController extends Controller
         return $json;
     }
 
-    private function sigexUpload($apiUrl, $documentId, $filePath)
+    private function sigexUpload($apiUrl, $documentId, $fileBytes)
     {
         $response = Http::withHeaders([
             'Content-Type' => 'application/octet-stream',
-            'Content-Length' => filesize($filePath),
+            'Content-Length' => strlen($fileBytes),
         ])->withBody(
-            file_get_contents($filePath),
+            $fileBytes,
             'application/octet-stream'
         )->post("$apiUrl/$documentId/data");
 
@@ -2071,13 +2069,6 @@ class AgreementController extends Controller
         if (!$response->successful() || isset($json['message'])) {
             throw new SigexException($json['message'] ?? 'Upload error');
         }
-    }
-
-    private function getFilePath($type, $uuid)
-    {
-        return $type === 'agreement'
-            ? storage_path("app/public/agreements/original/$uuid.pdf")
-            : storage_path("app/public/agreements/contracts/original/$uuid.pdf");
     }
 
     private function updateSignatures($parties, $signatures, $model, $document)

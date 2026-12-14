@@ -17,6 +17,7 @@ use SimpleSoftwareIO\QrCode\Facades\QrCode;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Storage;
 use Carbon\Carbon;
+use App\Support\DocumentFiles;
 
 class AgreementService
 {
@@ -269,13 +270,8 @@ class AgreementService
             $canvas->text($x, $y, $text, $font, $size, [0.5, 0.5, 0.5]);
         });
 
-        $path = $signed === true ? 'signed' : 'original';
-
-        // путь относительно storage/app/public
-        $path = 'agreements/'.$path.'/'.$uuid.'.pdf';
-
-        // сохраняем файл
-        Storage::disk('public')->put($path, $pdf->output());
+        // Сохраняем зашифрованным, вне публичной папки (App\Support\DocumentFiles)
+        DocumentFiles::put('agreement', $signed === true ? 'signed' : 'original', $uuid, $pdf->output());
     }
 
     public function create_mediation_contract_file($agreement_id, $lang_id, $signed){
@@ -439,13 +435,8 @@ class AgreementService
             $canvas->text($x, $y, $text, $font, $size, [0.5, 0.5, 0.5]);
         });
 
-        $path = $signed === true ? 'signed' : 'original';
-
-        // путь относительно storage/app/public
-        $path = 'agreements/contracts/'.$path.'/'.$mediation_contract->uuid.'.pdf';
-
-        // сохраняем файл
-        Storage::disk('public')->put($path, $pdf->output());
+        // Сохраняем зашифрованным, вне публичной папки (App\Support\DocumentFiles)
+        DocumentFiles::put('contract', $signed === true ? 'signed' : 'original', $mediation_contract->uuid, $pdf->output());
     }
 
     /**

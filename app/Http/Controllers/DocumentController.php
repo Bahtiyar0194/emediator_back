@@ -14,6 +14,7 @@ use Laravel\Sanctum\PersonalAccessToken;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Response;
+use App\Support\DocumentFiles;
 
 /**
  * Просмотр документа по ссылке (страница /document?q=uuid).
@@ -55,7 +56,7 @@ class DocumentController extends Controller
             'type' => $type,
             'title' => $type === 'agreement' ? $this->agreementTitle($document) : null,
             'created_at' => $document->created_at,
-            'signed_file' => File::exists($this->filePath($type, 'signed', $document->uuid)),
+            'signed_file' => DocumentFiles::exists($type, 'signed', $document->uuid),
             'parties' => $parties,
         ], 200);
     }
@@ -87,15 +88,14 @@ class DocumentController extends Controller
             return $denied;
         }
 
-        // 4. Отдача файла
-        $path = $this->filePath($request->document, $request->type, $request->uuid);
+        // 4. Отдача файла: на диске он зашифрован, расшифровываем только для участника
+        $file = DocumentFiles::get($request->document, $request->type, $document->uuid);
 
-        if (!File::exists($path)) {
+        if ($file === null) {
             return response()->json(['status' => 'error', 'message' => 'File not found'], 404);
         }
 
-        $file = File::get($path);
-        $mime = File::mimeType($path);
+        $mime = 'application/pdf';
 
         if ($request->type === 'original') {
             return response()->json([
@@ -126,15 +126,6 @@ class DocumentController extends Controller
         $contract = MediationContract::where('uuid', $uuid)->first();
 
         return $contract ? ['contract', $contract] : [null, null];
-    }
-
-    private function filePath($type, $version, $uuid)
-    {
-        $baseFolder = $type === 'agreement'
-            ? 'app/public/agreements'
-            : 'app/public/agreements/contracts';
-
-        return storage_path($baseFolder . '/' . $version . '/' . $uuid . '.pdf');
     }
 
     /* ---------- Доступ ---------- */

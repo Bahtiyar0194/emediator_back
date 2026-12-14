@@ -5,8 +5,9 @@
 | Что | Зачем |
 |---|---|
 | база MySQL (`database.sql`) | соглашения, стороны, подписи |
-| `storage/app/public` | PDF договоров и соглашений: оригиналы и подписанные |
-| `.env` (в архиве — `env`) | `APP_KEY`: без него не расшифровать `users.data` |
+| `storage/app/private` | PDF договоров и соглашений (оригиналы и подписанные), зашифрованы `APP_KEY` |
+| `storage/app/public` | публичные файлы и старые открытые PDF, ещё не перенесённые командой `documents:encrypt-files` |
+| `.env` (в архиве — `env`) | `APP_KEY`: без него не расшифровать данные в базе и PDF |
 
 Копия шифруется паролем (gpg, AES-256), проверяется (расшифровка + чтение архива),
 хранится на сервере 7 дней и, если задано хранилище, отправляется наружу (30 дней).
@@ -64,6 +65,8 @@ mysql -u root -p emediator < database.sql
 
 # Документы и .env
 cp -a public/. /var/www/emediator_back/storage/app/public/
+[ -d private ] && mkdir -p /var/www/emediator_back/storage/app/private \
+    && cp -a private/. /var/www/emediator_back/storage/app/private/
 cp env /var/www/emediator_back/.env            # APP_KEY — тот же, что был
 chown -R www-data:www-data /var/www/emediator_back/storage /var/www/emediator_back/.env
 
