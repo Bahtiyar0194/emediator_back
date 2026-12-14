@@ -20,6 +20,9 @@ class Kernel extends ConsoleKernel
         // Истёкшие токены входа (sanctum.expiration) — удаляем раз в сутки
         $schedule->command('sanctum:prune-expired --hours=24')->daily();
 
+        // Напоминание медиатору: документ ждёт его подписи больше суток
+        $schedule->command('notifications:mediator-reminders')->hourly()->withoutOverlapping();
+
         // Попытки входа и подписи через QR (temp_sign_tokens) действуют 15 минут — старше суток не нужны
         $schedule->call(function () {
             \App\Models\TempSignToken::where('created_at', '<', now()->subDay())->delete();

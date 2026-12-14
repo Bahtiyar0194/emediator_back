@@ -1796,6 +1796,17 @@ class AgreementController extends Controller
 
             DB::commit();
 
+            // Все стороны подписали — письмо медиатору, что его очередь. После ответа:
+            // подписавший не ждёт отправки почты, а сбой почты не влияет на подпись
+            $notifyAgreementId = $agreement->agreement_id;
+            dispatch(function () use ($notifyAgreementId, $mode) {
+                $fresh = Agreement::find($notifyAgreementId);
+
+                if ($fresh) {
+                    app(\App\Services\MediatorNotifier::class)->notifyIfMediatorTurn($fresh, $mode);
+                }
+            })->afterResponse();
+
             return response()->json([
                 'status' => 'success',
                 'uuid' => $agreement->uuid

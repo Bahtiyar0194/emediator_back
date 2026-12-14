@@ -291,7 +291,7 @@ if (!function_exists('generateQr')) {
 
 if (!function_exists('signedDocumentLink')) {
     function signedDocumentLink($uuid) {
-        return env('FRONTEND_URL').'/document?q='.$uuid;
+        return rtrim((string) config('app.frontend_url'), '/').'/document?q='.$uuid;
     }
 }
 

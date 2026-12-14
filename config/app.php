@@ -54,6 +54,10 @@ return [
 
     'url' => env('APP_URL', 'http://localhost'),
 
+    // Адрес сайта (фронтенд): ссылки в письмах, QR в PDF, возврат из eGov.
+    // Через config(), а не env(): после config:cache env() вне конфигов возвращает null
+    'frontend_url' => env('FRONTEND_URL', 'http://localhost:3000'),
+
     'asset_url' => env('ASSET_URL', null),
 
     /*
