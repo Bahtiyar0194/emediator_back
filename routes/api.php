@@ -10,6 +10,7 @@ use App\Http\Controllers\DocumentController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\AgreementController;
 use App\Http\Controllers\BillingController;
+use App\Http\Controllers\HealthController;
 /*
 |--------------------------------------------------------------------------
 | API Routes
@@ -25,6 +26,8 @@ Route::group([
     'middleware' => 'api',
     'prefix' => 'v1'
 ], function ($router) {
+
+    Route::get('/health', [HealthController::class, 'show']);
 
     Route::group([
         'prefix' => 'auth'

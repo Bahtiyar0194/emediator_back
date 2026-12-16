@@ -2,6 +2,7 @@
 
 namespace App\Exceptions;
 
+use App\Services\ErrorAlerts;
 use Illuminate\Foundation\Exceptions\Handler as ExceptionHandler;
 use Throwable;
 
@@ -34,8 +35,9 @@ class Handler extends ExceptionHandler
      */
     public function register()
     {
+        // Сообщение в Telegram; запись в лог после этого идёт как обычно
         $this->reportable(function (Throwable $e) {
-            //
+            app(ErrorAlerts::class)->exception($e);
         });
     }
 }

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Request;
 use Config;
 use Validator;
@@ -24,6 +25,7 @@ use Illuminate\Database\QueryException;
 use App\Models\AgreementParty;
 use App\Models\MediationContractParty;
 use App\Services\AgreementService;
+use App\Services\ErrorAlerts;
 
 class AuthController extends Controller
 {
@@ -518,6 +520,10 @@ class AuthController extends Controller
         if (!$response->successful()) {
             Log::warning('Sigex auth rejected', ['status' => $response->status(), 'response' => $response->json()]);
 
+            if ($response->serverError()) {
+                $this->alertSigexFailure('login', null, $response->status());
+            }
+
             return response()->json([
                 'code' => 4556,
                 'message' => $response->json('message')
@@ -616,6 +622,27 @@ class AuthController extends Controller
             && strpos($parts['path'] ?? '', '..') === false;
     }
 
+    private function alertSigexFailure($action, $exception, $status)
+    {
+        $alerts = app(ErrorAlerts::class);
+
+        // Ошибка в нашем коде, а не соединение с SIGEX
+        if ($exception && !$exception instanceof ConnectionException) {
+            $alerts->exception($exception, 'Сбой входа или подписи через SIGEX');
+            return;
+        }
+
+        // sign_qr ждёт, пока человек подпишет в приложении: истёкшее ожидание и отказ — не сбой.
+        // Если SIGEX не работает, это видно по остальным запросам
+        if ($action === 'sign_qr') {
+            return;
+        }
+
+        $alerts->failure('SIGEX не работает', [
+            $action . ', ' . ($exception ? 'нет соединения' : 'код ' . $status),
+        ]);
+    }
+
     // SIGEX недоступен или ответил неожиданно: подробности — в лог, клиенту — код и общий текст
     private function sigexUnavailable($action, $exception = null, $status = null, $code = 4560)
     {
@@ -624,6 +651,8 @@ class AuthController extends Controller
             'status' => $status,
             'error' => $exception ? $exception->getMessage() : null,
         ]);
+
+        $this->alertSigexFailure($action, $exception, $status);
 
         return response()->json([
             'code' => $code,

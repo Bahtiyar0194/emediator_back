@@ -33,7 +33,7 @@ rclone config
 cat > /etc/emediator-backup.conf <<'EOF'
 APP_DIR=/var/www/emediator_back
 RCLONE_REMOTE=backup:emediator-backups
-# HEALTHCHECK_URL=https://hc-ping.com/<uuid>
+# HEALTHCHECK_URL=https://hc-ping.com/<uuid>   # сообщить, если копии нет: MONITORING.md
 EOF
 chmod 600 /etc/emediator-backup.conf
 

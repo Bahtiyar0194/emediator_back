@@ -40,6 +40,7 @@ use Carbon\Carbon;
 
 use App\Services\LocationService;
 use App\Services\AgreementService;
+use App\Services\ErrorAlerts;
 use App\Support\PointHtml;
 use App\Support\DocumentFiles;
 use App\Exceptions\SigexException;
@@ -1828,6 +1829,8 @@ class AgreementController extends Controller
                 'error' => $e->getMessage(),
             ]);
 
+            app(ErrorAlerts::class)->exception($e, 'Сбой при подписании');
+
             return response()->json([
                 'status' => 'error',
                 'message' => __('agreement.sign_failed')
@@ -2048,6 +2051,11 @@ class AgreementController extends Controller
                 'response'=> $json                 // Что ответил Sigex (там будет точная причина)
             ]);
 
+            // 4xx — ошибка подписанта (не тот ключ, истёк сертификат), об этом не сообщаем
+            if ($response->serverError()) {
+                app(ErrorAlerts::class)->failure('SIGEX не работает', ['Подписание, код ' . $response->status()]);
+            }
+
             throw new SigexException($json['message'] ?? 'Sigex error');
         }
 
@@ -2065,6 +2073,10 @@ class AgreementController extends Controller
         )->post("$apiUrl/$documentId/data");
 
         $json = $response->json();
+
+        if ($response->serverError()) {
+            app(ErrorAlerts::class)->failure('SIGEX не работает', ['Отправка документа, код ' . $response->status()]);
+        }
 
         if (!$response->successful() || isset($json['message'])) {
             throw new SigexException($json['message'] ?? 'Upload error');

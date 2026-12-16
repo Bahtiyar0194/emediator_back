@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Services\ErrorAlerts;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -13,7 +14,7 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register()
     {
-        //
+        $this->app->singleton(ErrorAlerts::class);
     }
 
     /**
@@ -23,6 +24,9 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot()
     {
-        //
+        // Сообщения о сбоях уходят, когда ответ уже отправлен пользователю
+        $this->app->terminating(function () {
+            $this->app->make(ErrorAlerts::class)->flush();
+        });
     }
 }
