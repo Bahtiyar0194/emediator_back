@@ -21,6 +21,8 @@
         <server name="APP_ENV" value="testing"/>
         <server name="BCRYPT_ROUNDS" value="4"/>
         <server name="CACHE_DRIVER" value="array"/>
+        <!-- Отдельная база: структура пересоздаётся при каждом запуске (tests/DatabaseTestCase.php) -->
+        <server name="DB_DATABASE" value="emediator_test" force="true"/>
         <!-- <server name="DB_CONNECTION" value="sqlite"/> -->
         <!-- <server name="DB_DATABASE" value=":memory:"/> -->
         <server name="MAIL_MAILER" value="array"/>

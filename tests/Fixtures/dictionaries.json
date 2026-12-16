@@ -1,0 +1,3440 @@
+{
+    "agreement_typical_points": [
+        {
+            "point_id": 1,
+            "content": "Стороны настоящего соглашения завершили процедуру медиации по спору:",
+            "content_type": "point",
+            "lang_id": 2,
+            "show_status_id": 1,
+            "sort_num": 1
+        },
+        {
+            "point_id": 2,
+            "content": "Стороны настоящего соглашения подтверждают, что представленная ими в процедуре медиации информация была полной и достоверной; участие в процедуре медиации является добровольным.",
+            "content_type": "point",
+            "lang_id": 2,
+            "show_status_id": 1,
+            "sort_num": 2
+        },
+        {
+            "point_id": 3,
+            "content": "Сторона-1 и Сторона-2 при взаимном согласии сторон договорились о следующем:",
+            "content_type": "point",
+            "lang_id": 2,
+            "show_status_id": 1,
+            "sort_num": 3
+        },
+        {
+            "point_id": 4,
+            "content": "Стороны подтверждают, что предоставленные ими в процессе медиации данные являются\r\nполными и точными. Если одна из Сторон умышленно предоставил(-а) ложные сведения, то данная Сторона несет полную ответственность за последствия, вызванные этой неверной информацией.",
+            "content_type": "point",
+            "lang_id": 2,
+            "show_status_id": 1,
+            "sort_num": 4
+        },
+        {
+            "point_id": 5,
+            "content": "Стороны подтверждают, что соглашение было достигнуто по их собственной воле. Они\r\nдееспособны, не находятся под воздействием наркотических, токсических или алкогольных веществ, а также не страдают заболеваниями, которые могли бы помешать им осознавать суть подписываемого документа. Стороны утверждают, что на момент подписания соглашения они не были введены в заблуждение, не подвергались обману или насилию.",
+            "content_type": "point",
+            "lang_id": 2,
+            "show_status_id": 1,
+            "sort_num": 5
+        },
+        {
+            "point_id": 6,
+            "content": "Настоящее соглашение действует с момента подписания и до момента надлежащего исполнения Сторонами своих обязательств.",
+            "content_type": "point",
+            "lang_id": 2,
+            "show_status_id": 1,
+            "sort_num": 6
+        },
+        {
+            "point_id": 7,
+            "content": "Настоящее соглашение является конфиденциальным, его содержание может быть раскрыто только\r\nдля совершения определенных в соглашении, действий и в иных случаях, предусмотренных законом,\r\nесли стороны не договорятся об ином.",
+            "content_type": "point",
+            "lang_id": 2,
+            "show_status_id": 1,
+            "sort_num": 7
+        },
+        {
+            "point_id": 8,
+            "content": "Согласно п.1 ст.10 Закона об электронном документе и электронной цифровой подписи РК,\r\n\"Электронная цифровая подпись\" равнозначна собственноручной подписи подписывающего лица и\r\nвлечет одинаковые юридические последствия\".\r\n",
+            "content_type": "point",
+            "lang_id": 2,
+            "show_status_id": 1,
+            "sort_num": 8
+        },
+        {
+            "point_id": 9,
+            "content": "<span style=\"text-decoration: underline\">Стороны уведомлены, что согласно п.5 и п.6 ст. 640 Кодекса РК \"Об административных правонарушениях\" за незаконную передачу закрытого ключа электронной цифровой подписи другим лицам, а так же использование закрытого ключа электронной цифровой подписи другого лица, влечет административную ответственность.<\/span>",
+            "content_type": "point",
+            "lang_id": 2,
+            "show_status_id": 1,
+            "sort_num": 9
+        },
+        {
+            "point_id": 10,
+            "content": "Осы келісімнің тараптары мына дау бойынша медиация рәсімін аяқтады:",
+            "content_type": "point",
+            "lang_id": 1,
+            "show_status_id": 1,
+            "sort_num": 1
+        },
+        {
+            "point_id": 11,
+            "content": "Осы келісімнің тараптары медиация рәсімінде өздері ұсынған ақпараттың толық және дұрыс болғанын; медиация рәсіміне қатысудың ерікті екенін растайды.",
+            "content_type": "point",
+            "lang_id": 1,
+            "show_status_id": 1,
+            "sort_num": 2
+        },
+        {
+            "point_id": 12,
+            "content": "1-Тарап пен 2-Тарап тараптардың өзара келісімі бойынша мыналар туралы уағдаласты:",
+            "content_type": "point",
+            "lang_id": 1,
+            "show_status_id": 1,
+            "sort_num": 3
+        },
+        {
+            "point_id": 13,
+            "content": "Тараптар медиация процесінде өздері ұсынған деректердің толық және дәл екенін растайды. Егер Тараптардың бірі қасақана жалған мәліметтер ұсынса, онда осы Тарап мұндай дұрыс емес ақпараттан туындаған салдар үшін толық жауапты болады.",
+            "content_type": "point",
+            "lang_id": 1,
+            "show_status_id": 1,
+            "sort_num": 4
+        },
+        {
+            "point_id": 14,
+            "content": "Тараптар келісімге өз еркімен қол жеткізілгенін растайды. Олар әрекетке қабілетті, есірткі, уытты немесе алкогольдік заттардың әсерінде емес, сондай-ақ қол қойылатын құжаттың мәнін түсінуге кедергі келтіруі мүмкін аурулармен ауырмайды. Тараптар келісімге қол қою сәтінде өздерінің адастырылмағанын, алдауға немесе зорлық-зомбылыққа ұшырамағанын мәлімдейді.",
+            "content_type": "point",
+            "lang_id": 1,
+            "show_status_id": 1,
+            "sort_num": 5
+        },
+        {
+            "point_id": 15,
+            "content": "Осы келісім қол қойылған сәттен бастап Тараптар өз міндеттемелерін тиісінше орындағанға дейін қолданылады.",
+            "content_type": "point",
+            "lang_id": 1,
+            "show_status_id": 1,
+            "sort_num": 6
+        },
+        {
+            "point_id": 16,
+            "content": "Осы келісім құпия болып табылады, егер тараптар өзгеше келіспесе, оның мазмұны келісімде айқындалған әрекеттерді жасау үшін және заңда көзделген өзге де жағдайларда ғана ашылуы мүмкін.",
+            "content_type": "point",
+            "lang_id": 1,
+            "show_status_id": 1,
+            "sort_num": 7
+        },
+        {
+            "point_id": 17,
+            "content": "«Электрондық құжат және электрондық цифрлық қолтаңба туралы» ҚР Заңының 10-бабының 1-тармағына сәйкес «Электрондық цифрлық қолтаңба» қол қоюшы тұлғаның өз қолымен қойған қолтаңбасына тең және бірдей заңдық салдарға әкеп соғады.",
+            "content_type": "point",
+            "lang_id": 1,
+            "show_status_id": 1,
+            "sort_num": 8
+        },
+        {
+            "point_id": 18,
+            "content": "<span style=\"text-decoration: underline\">Тараптар «Әкімшілік құқық бұзушылық туралы» ҚР Кодексінің 640-бабының 5 және 6-тармақтарына сәйкес электрондық цифрлық қолтаңбаның жабық кілтін басқа тұлғаларға заңсыз беру, сондай-ақ басқа тұлғаның электрондық цифрлық қолтаңбасының жабық кілтін пайдалану әкімшілік жауаптылыққа әкеп соғатыны туралы хабардар етілді.<\/span>",
+            "content_type": "point",
+            "lang_id": 1,
+            "show_status_id": 1,
+            "sort_num": 9
+        }
+    ],
+    "banks": [
+        {
+            "bank_id": 1,
+            "bank_slug": "alataucity",
+            "show_status_id": 1
+        },
+        {
+            "bank_id": 2,
+            "bank_slug": "altyn",
+            "show_status_id": 1
+        },
+        {
+            "bank_id": 3,
+            "bank_slug": "bereke",
+            "show_status_id": 1
+        },
+        {
+            "bank_id": 4,
+            "bank_slug": "forte",
+            "show_status_id": 1
+        },
+        {
+            "bank_id": 5,
+            "bank_slug": "homecredit",
+            "show_status_id": 1
+        },
+        {
+            "bank_id": 6,
+            "bank_slug": "kmf",
+            "show_status_id": 1
+        },
+        {
+            "bank_id": 7,
+            "bank_slug": "kaspi",
+            "show_status_id": 1
+        },
+        {
+            "bank_id": 8,
+            "bank_slug": "rbk",
+            "show_status_id": 1
+        },
+        {
+            "bank_id": 9,
+            "bank_slug": "centercredit",
+            "show_status_id": 1
+        },
+        {
+            "bank_id": 10,
+            "bank_slug": "eurasian",
+            "show_status_id": 1
+        },
+        {
+            "bank_id": 11,
+            "bank_slug": "otbasy",
+            "show_status_id": 1
+        },
+        {
+            "bank_id": 12,
+            "bank_slug": "halyk",
+            "show_status_id": 1
+        },
+        {
+            "bank_id": 13,
+            "bank_slug": "nur",
+            "show_status_id": 1
+        },
+        {
+            "bank_id": 14,
+            "bank_slug": "freedom",
+            "show_status_id": 1
+        },
+        {
+            "bank_id": 15,
+            "bank_slug": "vtb",
+            "show_status_id": 1
+        }
+    ],
+    "banks_lang": [
+        {
+            "id": 1,
+            "bank_name": "\"Alatau City Bank\" АҚ",
+            "bank_id": 1,
+            "lang_id": 1
+        },
+        {
+            "id": 2,
+            "bank_name": "АО \"Alatau City Bank\"",
+            "bank_id": 1,
+            "lang_id": 2
+        },
+        {
+            "id": 3,
+            "bank_name": "\"Altyn Bank\" АҚ",
+            "bank_id": 2,
+            "lang_id": 1
+        },
+        {
+            "id": 4,
+            "bank_name": "АО \"Altyn Bank\"",
+            "bank_id": 2,
+            "lang_id": 2
+        },
+        {
+            "id": 5,
+            "bank_name": "\"Bereke Bank\" АҚ",
+            "bank_id": 3,
+            "lang_id": 1
+        },
+        {
+            "id": 6,
+            "bank_name": "АО \"Bereke Bank\"",
+            "bank_id": 3,
+            "lang_id": 2
+        },
+        {
+            "id": 7,
+            "bank_name": "\"Forte Bank\" АҚ",
+            "bank_id": 4,
+            "lang_id": 1
+        },
+        {
+            "id": 8,
+            "bank_name": "АО \"Forte Bank\"",
+            "bank_id": 4,
+            "lang_id": 2
+        },
+        {
+            "id": 9,
+            "bank_name": "\"Home Credit Bank\" АҚ",
+            "bank_id": 5,
+            "lang_id": 1
+        },
+        {
+            "id": 10,
+            "bank_name": "АО \"Home Credit Bank\"",
+            "bank_id": 5,
+            "lang_id": 2
+        },
+        {
+            "id": 11,
+            "bank_name": "\"KMF Bank\" АҚ",
+            "bank_id": 6,
+            "lang_id": 1
+        },
+        {
+            "id": 12,
+            "bank_name": "АО \"KMF Bank\"",
+            "bank_id": 6,
+            "lang_id": 2
+        },
+        {
+            "id": 13,
+            "bank_name": "\"Kaspi Bank\" АҚ",
+            "bank_id": 7,
+            "lang_id": 1
+        },
+        {
+            "id": 14,
+            "bank_name": "АО \"Kaspi Bank\"",
+            "bank_id": 7,
+            "lang_id": 2
+        },
+        {
+            "id": 15,
+            "bank_name": "\"RBK Bank\" АҚ",
+            "bank_id": 8,
+            "lang_id": 1
+        },
+        {
+            "id": 16,
+            "bank_name": "АО \"RBK Bank\"",
+            "bank_id": 8,
+            "lang_id": 2
+        },
+        {
+            "id": 17,
+            "bank_name": "\"Банк ЦентрКредит\" АҚ",
+            "bank_id": 9,
+            "lang_id": 1
+        },
+        {
+            "id": 18,
+            "bank_name": "АО \"Банк ЦентрКредит\"",
+            "bank_id": 9,
+            "lang_id": 2
+        },
+        {
+            "id": 19,
+            "bank_name": "\"Евразийский Банк\" АҚ",
+            "bank_id": 10,
+            "lang_id": 1
+        },
+        {
+            "id": 20,
+            "bank_name": "АО \"Евразийский Банк\"",
+            "bank_id": 10,
+            "lang_id": 2
+        },
+        {
+            "id": 21,
+            "bank_name": "\"Отбасы Банк\" АҚ",
+            "bank_id": 11,
+            "lang_id": 1
+        },
+        {
+            "id": 22,
+            "bank_name": "АО \"Отбасы Банк\"",
+            "bank_id": 11,
+            "lang_id": 2
+        },
+        {
+            "id": 23,
+            "bank_name": "\"Қазақстан Халық банкі\" АҚ",
+            "bank_id": 12,
+            "lang_id": 1
+        },
+        {
+            "id": 24,
+            "bank_name": "АО \"Народный банк Казахстана\"",
+            "bank_id": 12,
+            "lang_id": 2
+        },
+        {
+            "id": 25,
+            "bank_name": "\"Nurbank\" АҚ",
+            "bank_id": 13,
+            "lang_id": 1
+        },
+        {
+            "id": 26,
+            "bank_name": "АО \"Nurbank\"",
+            "bank_id": 13,
+            "lang_id": 2
+        },
+        {
+            "id": 27,
+            "bank_name": "\"Freedom Bank Kazakhstan\" АҚ",
+            "bank_id": 14,
+            "lang_id": 1
+        },
+        {
+            "id": 28,
+            "bank_name": "АО \"Freedom Bank Kazakhstan\"",
+            "bank_id": 14,
+            "lang_id": 2
+        },
+        {
+            "id": 29,
+            "bank_name": "\"VTB Bank\" АҚ",
+            "bank_id": 15,
+            "lang_id": 1
+        },
+        {
+            "id": 30,
+            "bank_name": "АО \"VTB Bank\"",
+            "bank_id": 15,
+            "lang_id": 2
+        }
+    ],
+    "colors": [
+        {
+            "color_id": 1,
+            "color_slug": "bronse",
+            "color_class": "cd7f32",
+            "show_status_id": 1
+        },
+        {
+            "color_id": 2,
+            "color_slug": "cherry",
+            "color_class": "911e42",
+            "show_status_id": 1
+        },
+        {
+            "color_id": 3,
+            "color_slug": "chameleon",
+            "color_class": "98B74F",
+            "show_status_id": 1
+        },
+        {
+            "color_id": 4,
+            "color_slug": "beige",
+            "color_class": "f5f5dc",
+            "show_status_id": 1
+        },
+        {
+            "color_id": 5,
+            "color_slug": "white",
+            "color_class": "ffffff",
+            "show_status_id": 1
+        },
+        {
+            "color_id": 6,
+            "color_slug": "turquoise",
+            "color_class": "30d5c8",
+            "show_status_id": 1
+        },
+        {
+            "color_id": 7,
+            "color_slug": "vinous",
+            "color_class": "9b2d30",
+            "show_status_id": 1
+        },
+        {
+            "color_id": 8,
+            "color_slug": "light_blue",
+            "color_class": "42aaff",
+            "show_status_id": 1
+        },
+        {
+            "color_id": 9,
+            "color_slug": "yellow",
+            "color_class": "ffff00",
+            "show_status_id": 1
+        },
+        {
+            "color_id": 10,
+            "color_slug": "green",
+            "color_class": "008000",
+            "show_status_id": 1
+        },
+        {
+            "color_id": 11,
+            "color_slug": "brown",
+            "color_class": "964b00",
+            "show_status_id": 1
+        },
+        {
+            "color_id": 12,
+            "color_slug": "red",
+            "color_class": "ff0000",
+            "show_status_id": 1
+        },
+        {
+            "color_id": 13,
+            "color_slug": "orange",
+            "color_class": "ffa500",
+            "show_status_id": 1
+        },
+        {
+            "color_id": 14,
+            "color_slug": "pink",
+            "color_class": "ffc0cb",
+            "show_status_id": 1
+        },
+        {
+            "color_id": 15,
+            "color_slug": "silver",
+            "color_class": "C0C0C0",
+            "show_status_id": 1
+        },
+        {
+            "color_id": 16,
+            "color_slug": "grey",
+            "color_class": "808080",
+            "show_status_id": 1
+        },
+        {
+            "color_id": 17,
+            "color_slug": "blue",
+            "color_class": "0000ff",
+            "show_status_id": 1
+        },
+        {
+            "color_id": 18,
+            "color_slug": "lilac",
+            "color_class": "db7093",
+            "show_status_id": 1
+        },
+        {
+            "color_id": 19,
+            "color_slug": "violet",
+            "color_class": "8b00ff",
+            "show_status_id": 1
+        },
+        {
+            "color_id": 20,
+            "color_slug": "black",
+            "color_class": "000000",
+            "show_status_id": 1
+        },
+        {
+            "color_id": 21,
+            "color_slug": "golden",
+            "color_class": "ffd700",
+            "show_status_id": 1
+        }
+    ],
+    "colors_lang": [
+        {
+            "id": 1,
+            "color_name": "Қола түстес",
+            "color_id": 1,
+            "lang_id": 1
+        },
+        {
+            "id": 2,
+            "color_name": "Бронзовый",
+            "color_id": 1,
+            "lang_id": 2
+        },
+        {
+            "id": 3,
+            "color_name": "Шие түстес",
+            "color_id": 2,
+            "lang_id": 1
+        },
+        {
+            "id": 4,
+            "color_name": "Вишня",
+            "color_id": 2,
+            "lang_id": 2
+        },
+        {
+            "id": 5,
+            "color_name": "Хамелеон түстес",
+            "color_id": 3,
+            "lang_id": 1
+        },
+        {
+            "id": 6,
+            "color_name": "Хамелеон",
+            "color_id": 3,
+            "lang_id": 2
+        },
+        {
+            "id": 7,
+            "color_name": "Сарғыш",
+            "color_id": 4,
+            "lang_id": 1
+        },
+        {
+            "id": 8,
+            "color_name": "Бежевый",
+            "color_id": 4,
+            "lang_id": 2
+        },
+        {
+            "id": 9,
+            "color_name": "Ақ",
+            "color_id": 5,
+            "lang_id": 1
+        },
+        {
+            "id": 10,
+            "color_name": "Белый",
+            "color_id": 5,
+            "lang_id": 2
+        },
+        {
+            "id": 11,
+            "color_name": "Бирюза түстес",
+            "color_id": 6,
+            "lang_id": 1
+        },
+        {
+            "id": 12,
+            "color_name": "Бирюзовый",
+            "color_id": 6,
+            "lang_id": 2
+        },
+        {
+            "id": 13,
+            "color_name": "Күрең",
+            "color_id": 7,
+            "lang_id": 1
+        },
+        {
+            "id": 14,
+            "color_name": "Бордовый",
+            "color_id": 7,
+            "lang_id": 2
+        },
+        {
+            "id": 15,
+            "color_name": "Көгілдір",
+            "color_id": 8,
+            "lang_id": 1
+        },
+        {
+            "id": 16,
+            "color_name": "Голубой",
+            "color_id": 8,
+            "lang_id": 2
+        },
+        {
+            "id": 17,
+            "color_name": "Сары",
+            "color_id": 9,
+            "lang_id": 1
+        },
+        {
+            "id": 18,
+            "color_name": "Желтый",
+            "color_id": 9,
+            "lang_id": 2
+        },
+        {
+            "id": 19,
+            "color_name": "Жасыл",
+            "color_id": 10,
+            "lang_id": 1
+        },
+        {
+            "id": 20,
+            "color_name": "Зеленый",
+            "color_id": 10,
+            "lang_id": 2
+        },
+        {
+            "id": 21,
+            "color_name": "Алтын түстес",
+            "color_id": 21,
+            "lang_id": 1
+        },
+        {
+            "id": 22,
+            "color_name": "Золотистый",
+            "color_id": 21,
+            "lang_id": 2
+        },
+        {
+            "id": 23,
+            "color_name": "Қоңыр",
+            "color_id": 11,
+            "lang_id": 1
+        },
+        {
+            "id": 24,
+            "color_name": "Коричневый",
+            "color_id": 11,
+            "lang_id": 2
+        },
+        {
+            "id": 25,
+            "color_name": "Қызыл",
+            "color_id": 12,
+            "lang_id": 1
+        },
+        {
+            "id": 26,
+            "color_name": "Красный",
+            "color_id": 12,
+            "lang_id": 2
+        },
+        {
+            "id": 27,
+            "color_name": "Сарғылт",
+            "color_id": 13,
+            "lang_id": 1
+        },
+        {
+            "id": 28,
+            "color_name": "Оранжевый",
+            "color_id": 13,
+            "lang_id": 2
+        },
+        {
+            "id": 29,
+            "color_name": "Қызғылт",
+            "color_id": 14,
+            "lang_id": 1
+        },
+        {
+            "id": 30,
+            "color_name": "Розовый",
+            "color_id": 14,
+            "lang_id": 2
+        },
+        {
+            "id": 31,
+            "color_name": "Күміс түстес",
+            "color_id": 15,
+            "lang_id": 1
+        },
+        {
+            "id": 32,
+            "color_name": "Серебристый",
+            "color_id": 15,
+            "lang_id": 2
+        },
+        {
+            "id": 33,
+            "color_name": "Сұр",
+            "color_id": 16,
+            "lang_id": 1
+        },
+        {
+            "id": 34,
+            "color_name": "Серый",
+            "color_id": 16,
+            "lang_id": 2
+        },
+        {
+            "id": 35,
+            "color_name": "Көк",
+            "color_id": 17,
+            "lang_id": 1
+        },
+        {
+            "id": 36,
+            "color_name": "Синий",
+            "color_id": 17,
+            "lang_id": 2
+        },
+        {
+            "id": 37,
+            "color_name": "Ақшыл күлгін",
+            "color_id": 18,
+            "lang_id": 1
+        },
+        {
+            "id": 38,
+            "color_name": "Лиловый",
+            "color_id": 18,
+            "lang_id": 2
+        },
+        {
+            "id": 39,
+            "color_name": "Күлгін",
+            "color_id": 19,
+            "lang_id": 1
+        },
+        {
+            "id": 40,
+            "color_name": "Фиолетовый",
+            "color_id": 19,
+            "lang_id": 2
+        },
+        {
+            "id": 41,
+            "color_name": "Қара",
+            "color_id": 20,
+            "lang_id": 1
+        },
+        {
+            "id": 42,
+            "color_name": "Черный",
+            "color_id": 20,
+            "lang_id": 2
+        }
+    ],
+    "languages": [
+        {
+            "lang_id": 1,
+            "lang_tag": "kk",
+            "lang_name": "Қазақша",
+            "flag_img": "kk.svg"
+        },
+        {
+            "lang_id": 2,
+            "lang_tag": "ru",
+            "lang_name": "Русский",
+            "flag_img": "ru.svg"
+        },
+        {
+            "lang_id": 3,
+            "lang_tag": "en",
+            "lang_name": "English",
+            "flag_img": "en.svg"
+        }
+    ],
+    "locations": [
+        {
+            "location_id": 1,
+            "location_slug": "Qazaqstan",
+            "parent_id": null,
+            "location_type_id": 1
+        },
+        {
+            "location_id": 2,
+            "location_slug": "Astana",
+            "parent_id": 1,
+            "location_type_id": 4
+        },
+        {
+            "location_id": 3,
+            "location_slug": "Almaty",
+            "parent_id": 1,
+            "location_type_id": 4
+        },
+        {
+            "location_id": 4,
+            "location_slug": "Şymkent",
+            "parent_id": 1,
+            "location_type_id": 4
+        },
+        {
+            "location_id": 5,
+            "location_slug": "Abai oblysy",
+            "parent_id": 1,
+            "location_type_id": 2
+        },
+        {
+            "location_id": 6,
+            "location_slug": "Aqmola oblysy",
+            "parent_id": 1,
+            "location_type_id": 2
+        },
+        {
+            "location_id": 7,
+            "location_slug": "Aqtöbe oblysy",
+            "parent_id": 1,
+            "location_type_id": 2
+        },
+        {
+            "location_id": 8,
+            "location_slug": "Almaty oblysy",
+            "parent_id": 1,
+            "location_type_id": 2
+        },
+        {
+            "location_id": 9,
+            "location_slug": "Atyrau oblysy",
+            "parent_id": 1,
+            "location_type_id": 2
+        },
+        {
+            "location_id": 10,
+            "location_slug": "Batys Qazaqstan oblysy",
+            "parent_id": 1,
+            "location_type_id": 2
+        },
+        {
+            "location_id": 11,
+            "location_slug": "Jambyl oblysy",
+            "parent_id": 1,
+            "location_type_id": 2
+        },
+        {
+            "location_id": 12,
+            "location_slug": "Jetısu oblysy",
+            "parent_id": 1,
+            "location_type_id": 2
+        },
+        {
+            "location_id": 13,
+            "location_slug": "Mañğystau oblysy",
+            "parent_id": 1,
+            "location_type_id": 2
+        },
+        {
+            "location_id": 14,
+            "location_slug": "Pavlodar oblysy",
+            "parent_id": 1,
+            "location_type_id": 2
+        },
+        {
+            "location_id": 15,
+            "location_slug": "Qarağandy oblysy",
+            "parent_id": 1,
+            "location_type_id": 2
+        },
+        {
+            "location_id": 16,
+            "location_slug": "Qostanai oblysy",
+            "parent_id": 1,
+            "location_type_id": 2
+        },
+        {
+            "location_id": 17,
+            "location_slug": "Qyzylorda oblysy",
+            "parent_id": 1,
+            "location_type_id": 2
+        },
+        {
+            "location_id": 18,
+            "location_slug": "Soltüstık Qazaqstan oblysy",
+            "parent_id": 1,
+            "location_type_id": 2
+        },
+        {
+            "location_id": 19,
+            "location_slug": "Şyğys Qazaqstan oblysy",
+            "parent_id": 1,
+            "location_type_id": 2
+        },
+        {
+            "location_id": 20,
+            "location_slug": "Türkıstan oblysy",
+            "parent_id": 1,
+            "location_type_id": 2
+        },
+        {
+            "location_id": 21,
+            "location_slug": "Ūlytau oblysy",
+            "parent_id": 1,
+            "location_type_id": 2
+        },
+        {
+            "location_id": 22,
+            "location_slug": "Semei",
+            "parent_id": 5,
+            "location_type_id": 4
+        },
+        {
+            "location_id": 23,
+            "location_slug": "Kökşetau",
+            "parent_id": 6,
+            "location_type_id": 4
+        },
+        {
+            "location_id": 24,
+            "location_slug": "Aqtöbe",
+            "parent_id": 7,
+            "location_type_id": 4
+        },
+        {
+            "location_id": 25,
+            "location_slug": "Qonaev",
+            "parent_id": 8,
+            "location_type_id": 4
+        },
+        {
+            "location_id": 26,
+            "location_slug": "Atyrau",
+            "parent_id": 9,
+            "location_type_id": 4
+        },
+        {
+            "location_id": 27,
+            "location_slug": "Oral",
+            "parent_id": 10,
+            "location_type_id": 4
+        },
+        {
+            "location_id": 28,
+            "location_slug": "Taraz",
+            "parent_id": 11,
+            "location_type_id": 4
+        },
+        {
+            "location_id": 29,
+            "location_slug": "Taldyqorğan",
+            "parent_id": 12,
+            "location_type_id": 4
+        },
+        {
+            "location_id": 30,
+            "location_slug": "Aqtau",
+            "parent_id": 13,
+            "location_type_id": 4
+        },
+        {
+            "location_id": 31,
+            "location_slug": "Pavlodar",
+            "parent_id": 14,
+            "location_type_id": 4
+        },
+        {
+            "location_id": 32,
+            "location_slug": "Qarağandy",
+            "parent_id": 15,
+            "location_type_id": 4
+        },
+        {
+            "location_id": 33,
+            "location_slug": "Qostanai",
+            "parent_id": 16,
+            "location_type_id": 4
+        },
+        {
+            "location_id": 34,
+            "location_slug": "Qyzylorda",
+            "parent_id": 17,
+            "location_type_id": 4
+        },
+        {
+            "location_id": 35,
+            "location_slug": "Petropavl",
+            "parent_id": 18,
+            "location_type_id": 4
+        },
+        {
+            "location_id": 36,
+            "location_slug": "Öskemen",
+            "parent_id": 19,
+            "location_type_id": 4
+        },
+        {
+            "location_id": 37,
+            "location_slug": "Türkıstan",
+            "parent_id": 20,
+            "location_type_id": 4
+        },
+        {
+            "location_id": 38,
+            "location_slug": "Jezqazğan",
+            "parent_id": 21,
+            "location_type_id": 4
+        },
+        {
+            "location_id": 39,
+            "location_slug": "Zhanibek audany",
+            "parent_id": 10,
+            "location_type_id": 3
+        },
+        {
+            "location_id": 40,
+            "location_slug": "Terekti audany",
+            "parent_id": 10,
+            "location_type_id": 3
+        }
+    ],
+    "locations_lang": [
+        {
+            "id": 1,
+            "location_name": "Қазақстан Республикасы",
+            "location_id": 1,
+            "lang_id": 1
+        },
+        {
+            "id": 2,
+            "location_name": "Республика Казахстан",
+            "location_id": 1,
+            "lang_id": 2
+        },
+        {
+            "id": 3,
+            "location_name": "Астана қаласы",
+            "location_id": 2,
+            "lang_id": 1
+        },
+        {
+            "id": 4,
+            "location_name": "г. Астана",
+            "location_id": 2,
+            "lang_id": 2
+        },
+        {
+            "id": 5,
+            "location_name": "Алматы қаласы",
+            "location_id": 3,
+            "lang_id": 1
+        },
+        {
+            "id": 6,
+            "location_name": "г. Алматы",
+            "location_id": 3,
+            "lang_id": 2
+        },
+        {
+            "id": 7,
+            "location_name": "Шымкент қаласы",
+            "location_id": 4,
+            "lang_id": 1
+        },
+        {
+            "id": 8,
+            "location_name": "г. Шымкент",
+            "location_id": 4,
+            "lang_id": 2
+        },
+        {
+            "id": 9,
+            "location_name": "Абай облысы",
+            "location_id": 5,
+            "lang_id": 1
+        },
+        {
+            "id": 10,
+            "location_name": "Абайская область",
+            "location_id": 5,
+            "lang_id": 2
+        },
+        {
+            "id": 11,
+            "location_name": "Ақмола облысы",
+            "location_id": 6,
+            "lang_id": 1
+        },
+        {
+            "id": 12,
+            "location_name": "Акмолинская область",
+            "location_id": 6,
+            "lang_id": 2
+        },
+        {
+            "id": 13,
+            "location_name": "Ақтөбе облысы",
+            "location_id": 7,
+            "lang_id": 1
+        },
+        {
+            "id": 14,
+            "location_name": "Актюбинская область",
+            "location_id": 7,
+            "lang_id": 2
+        },
+        {
+            "id": 15,
+            "location_name": "Алматы облысы",
+            "location_id": 8,
+            "lang_id": 1
+        },
+        {
+            "id": 16,
+            "location_name": "Алматинская область",
+            "location_id": 8,
+            "lang_id": 2
+        },
+        {
+            "id": 17,
+            "location_name": "Атырау облысы",
+            "location_id": 9,
+            "lang_id": 1
+        },
+        {
+            "id": 18,
+            "location_name": "Атырауская область",
+            "location_id": 9,
+            "lang_id": 2
+        },
+        {
+            "id": 19,
+            "location_name": "Батыс Қазақстан облысы",
+            "location_id": 10,
+            "lang_id": 1
+        },
+        {
+            "id": 20,
+            "location_name": "Западно-Казахстанская область",
+            "location_id": 10,
+            "lang_id": 2
+        },
+        {
+            "id": 21,
+            "location_name": "Жамбыл облысы",
+            "location_id": 11,
+            "lang_id": 1
+        },
+        {
+            "id": 22,
+            "location_name": "Жамбылская область",
+            "location_id": 11,
+            "lang_id": 2
+        },
+        {
+            "id": 23,
+            "location_name": "Жетісу облысы",
+            "location_id": 12,
+            "lang_id": 1
+        },
+        {
+            "id": 24,
+            "location_name": "Жетысуская область",
+            "location_id": 12,
+            "lang_id": 2
+        },
+        {
+            "id": 25,
+            "location_name": "Маңғыстау облысы",
+            "location_id": 13,
+            "lang_id": 1
+        },
+        {
+            "id": 26,
+            "location_name": "Мангистауская область",
+            "location_id": 13,
+            "lang_id": 2
+        },
+        {
+            "id": 27,
+            "location_name": "Павлодар облысы",
+            "location_id": 14,
+            "lang_id": 1
+        },
+        {
+            "id": 28,
+            "location_name": "Павлодарская область",
+            "location_id": 14,
+            "lang_id": 2
+        },
+        {
+            "id": 29,
+            "location_name": "Қарағанды облысы",
+            "location_id": 15,
+            "lang_id": 1
+        },
+        {
+            "id": 30,
+            "location_name": "Карагандинская область",
+            "location_id": 15,
+            "lang_id": 2
+        },
+        {
+            "id": 31,
+            "location_name": "Қостанай облысы",
+            "location_id": 16,
+            "lang_id": 1
+        },
+        {
+            "id": 32,
+            "location_name": "Костанайская область",
+            "location_id": 16,
+            "lang_id": 2
+        },
+        {
+            "id": 33,
+            "location_name": "Қызылорда облысы",
+            "location_id": 17,
+            "lang_id": 1
+        },
+        {
+            "id": 34,
+            "location_name": "Кызылординская область",
+            "location_id": 17,
+            "lang_id": 2
+        },
+        {
+            "id": 35,
+            "location_name": "Солтүстік Қазақстан облысы",
+            "location_id": 18,
+            "lang_id": 1
+        },
+        {
+            "id": 36,
+            "location_name": "Северо-Казахстанская область",
+            "location_id": 18,
+            "lang_id": 2
+        },
+        {
+            "id": 37,
+            "location_name": "Шығыс Қазақстан облысы",
+            "location_id": 19,
+            "lang_id": 1
+        },
+        {
+            "id": 38,
+            "location_name": "Восточно-Казахстанская область",
+            "location_id": 19,
+            "lang_id": 2
+        },
+        {
+            "id": 39,
+            "location_name": "Түркістан облысы",
+            "location_id": 20,
+            "lang_id": 1
+        },
+        {
+            "id": 40,
+            "location_name": "Туркестанская область",
+            "location_id": 20,
+            "lang_id": 2
+        },
+        {
+            "id": 41,
+            "location_name": "Ұлытау облысы",
+            "location_id": 21,
+            "lang_id": 1
+        },
+        {
+            "id": 42,
+            "location_name": "Улытауская область",
+            "location_id": 21,
+            "lang_id": 2
+        },
+        {
+            "id": 43,
+            "location_name": "Семей қаласы",
+            "location_id": 22,
+            "lang_id": 1
+        },
+        {
+            "id": 44,
+            "location_name": "г. Семей",
+            "location_id": 22,
+            "lang_id": 2
+        },
+        {
+            "id": 45,
+            "location_name": "Көкшетау қаласы",
+            "location_id": 23,
+            "lang_id": 1
+        },
+        {
+            "id": 46,
+            "location_name": "г. Кокшетау",
+            "location_id": 23,
+            "lang_id": 2
+        },
+        {
+            "id": 47,
+            "location_name": "Ақтөбе қаласы",
+            "location_id": 24,
+            "lang_id": 1
+        },
+        {
+            "id": 48,
+            "location_name": "г. Актобе",
+            "location_id": 24,
+            "lang_id": 2
+        },
+        {
+            "id": 49,
+            "location_name": "Қонаев қаласы",
+            "location_id": 25,
+            "lang_id": 1
+        },
+        {
+            "id": 50,
+            "location_name": "г. Конаев",
+            "location_id": 25,
+            "lang_id": 2
+        },
+        {
+            "id": 51,
+            "location_name": "Атырау қаласы",
+            "location_id": 26,
+            "lang_id": 1
+        },
+        {
+            "id": 52,
+            "location_name": "г. Атырау",
+            "location_id": 26,
+            "lang_id": 2
+        },
+        {
+            "id": 53,
+            "location_name": "Орал қаласы",
+            "location_id": 27,
+            "lang_id": 1
+        },
+        {
+            "id": 54,
+            "location_name": "г. Уральск",
+            "location_id": 27,
+            "lang_id": 2
+        },
+        {
+            "id": 55,
+            "location_name": "Тараз қаласы",
+            "location_id": 28,
+            "lang_id": 1
+        },
+        {
+            "id": 56,
+            "location_name": "г. Тараз",
+            "location_id": 28,
+            "lang_id": 2
+        },
+        {
+            "id": 57,
+            "location_name": "Талдықорған қаласы",
+            "location_id": 29,
+            "lang_id": 1
+        },
+        {
+            "id": 58,
+            "location_name": "г. Талдыкорган",
+            "location_id": 29,
+            "lang_id": 2
+        },
+        {
+            "id": 59,
+            "location_name": "Ақтау қаласы",
+            "location_id": 30,
+            "lang_id": 1
+        },
+        {
+            "id": 60,
+            "location_name": "г. Актау",
+            "location_id": 30,
+            "lang_id": 2
+        },
+        {
+            "id": 61,
+            "location_name": "Павлодар қаласы",
+            "location_id": 31,
+            "lang_id": 1
+        },
+        {
+            "id": 62,
+            "location_name": "г. Павлодар",
+            "location_id": 31,
+            "lang_id": 2
+        },
+        {
+            "id": 63,
+            "location_name": "Қарағанды қаласы",
+            "location_id": 32,
+            "lang_id": 1
+        },
+        {
+            "id": 64,
+            "location_name": "г. Караганда",
+            "location_id": 32,
+            "lang_id": 2
+        },
+        {
+            "id": 65,
+            "location_name": "Қостанай қаласы",
+            "location_id": 33,
+            "lang_id": 1
+        },
+        {
+            "id": 66,
+            "location_name": "г. Костанай",
+            "location_id": 33,
+            "lang_id": 2
+        },
+        {
+            "id": 67,
+            "location_name": "Қызылорда қаласы",
+            "location_id": 34,
+            "lang_id": 1
+        },
+        {
+            "id": 68,
+            "location_name": "г. Кызылорда",
+            "location_id": 34,
+            "lang_id": 2
+        },
+        {
+            "id": 69,
+            "location_name": "Петропавл қаласы",
+            "location_id": 35,
+            "lang_id": 1
+        },
+        {
+            "id": 70,
+            "location_name": "г. Петропавловск",
+            "location_id": 35,
+            "lang_id": 2
+        },
+        {
+            "id": 71,
+            "location_name": "Өскемен қаласы",
+            "location_id": 36,
+            "lang_id": 1
+        },
+        {
+            "id": 72,
+            "location_name": "г. Усть-Каменогорск",
+            "location_id": 36,
+            "lang_id": 2
+        },
+        {
+            "id": 73,
+            "location_name": "Түркістан қаласы",
+            "location_id": 37,
+            "lang_id": 1
+        },
+        {
+            "id": 74,
+            "location_name": "г. Туркестан",
+            "location_id": 37,
+            "lang_id": 2
+        },
+        {
+            "id": 75,
+            "location_name": "Жезқазған қаласы",
+            "location_id": 38,
+            "lang_id": 1
+        },
+        {
+            "id": 76,
+            "location_name": "г. Жезказган",
+            "location_id": 38,
+            "lang_id": 2
+        },
+        {
+            "id": 77,
+            "location_name": "Жәнібек ауданы",
+            "location_id": 39,
+            "lang_id": 1
+        },
+        {
+            "id": 78,
+            "location_name": "Жанибекский район",
+            "location_id": 39,
+            "lang_id": 2
+        },
+        {
+            "id": 79,
+            "location_name": "Теректі ауданы",
+            "location_id": 40,
+            "lang_id": 1
+        },
+        {
+            "id": 80,
+            "location_name": "Теректинский район",
+            "location_id": 40,
+            "lang_id": 2
+        }
+    ],
+    "mediation_contract_typical_points": [
+        {
+            "point_id": 145,
+            "parent_id": null,
+            "content": "<strong>ПРЕДМЕТ ДОГОВОРА<\/strong>",
+            "content_type": "point",
+            "lang_id": 2,
+            "show_status_id": 1,
+            "sort_num": 1
+        },
+        {
+            "point_id": 146,
+            "parent_id": 145,
+            "content": "Сторона поручает, а Медиатор принимает на себя обязательства по проведению процедуры медиации, для разрешения спора согласно которому обращается Сторона.",
+            "content_type": "point",
+            "lang_id": 2,
+            "show_status_id": 1,
+            "sort_num": 1
+        },
+        {
+            "point_id": 147,
+            "parent_id": 145,
+            "content": "Сторона обязуется произвести оплату оказанных Медиатором услуг в соответствии с условиями, предусмотренными настоящим договором.",
+            "content_type": "point",
+            "lang_id": 2,
+            "show_status_id": 1,
+            "sort_num": 2
+        },
+        {
+            "point_id": 148,
+            "parent_id": 145,
+            "content": "Язык проведения процедуры медиации – русский.",
+            "content_type": "point",
+            "lang_id": 2,
+            "show_status_id": 1,
+            "sort_num": 3
+        },
+        {
+            "point_id": 149,
+            "parent_id": null,
+            "content": "<strong>ПРАВА И ОБЯЗАННОСТИ СТОРОН<\/strong>",
+            "content_type": "point",
+            "lang_id": 2,
+            "show_status_id": 1,
+            "sort_num": 2
+        },
+        {
+            "point_id": 150,
+            "parent_id": 149,
+            "content": "Сторона обязана:",
+            "content_type": "point",
+            "lang_id": 2,
+            "show_status_id": 1,
+            "sort_num": 1
+        },
+        {
+            "point_id": 151,
+            "parent_id": 150,
+            "content": "предоставлять Медиатору по его запросам документы, необходимые для проведения процедуры медиации, и другую необходимую информацию;",
+            "content_type": "point",
+            "lang_id": 2,
+            "show_status_id": 1,
+            "sort_num": 1
+        },
+        {
+            "point_id": 152,
+            "parent_id": 150,
+            "content": "давать необходимые Медиатору разъяснения по интересующим его вопросам в ходе подготовки к проведению процедуры медиации;",
+            "content_type": "point",
+            "lang_id": 2,
+            "show_status_id": 1,
+            "sort_num": 2
+        },
+        {
+            "point_id": 153,
+            "parent_id": 150,
+            "content": "своевременно и в полном объеме производить оплату в соответствии с условиями настоящего договора.",
+            "content_type": "point",
+            "lang_id": 2,
+            "show_status_id": 1,
+            "sort_num": 3
+        },
+        {
+            "point_id": 154,
+            "parent_id": 149,
+            "content": "Сторона вправе:",
+            "content_type": "point",
+            "lang_id": 2,
+            "show_status_id": 1,
+            "sort_num": 2
+        },
+        {
+            "point_id": 155,
+            "parent_id": 154,
+            "content": "отказаться от проведения процедуры медиации с соблюдением принятых на себя обязательств по настоящему договору;",
+            "content_type": "point",
+            "lang_id": 2,
+            "show_status_id": 1,
+            "sort_num": 1
+        },
+        {
+            "point_id": 156,
+            "parent_id": 154,
+            "content": "получать у Медиатора разъяснения в устной форме по возникшим вопросам в ходе подготовки к проведению процедуры медиации по настоящему договору.",
+            "content_type": "point",
+            "lang_id": 2,
+            "show_status_id": 1,
+            "sort_num": 2
+        },
+        {
+            "point_id": 157,
+            "parent_id": 149,
+            "content": "Медиатор обязан:",
+            "content_type": "point",
+            "lang_id": 2,
+            "show_status_id": 1,
+            "sort_num": 3
+        },
+        {
+            "point_id": 158,
+            "parent_id": 157,
+            "content": "обеспечить подготовку к проведению процедуры медиации в соответствии с законодательством Республики Казахстан Законом РК «О медиации»;",
+            "content_type": "point",
+            "lang_id": 2,
+            "show_status_id": 1,
+            "sort_num": 1
+        },
+        {
+            "point_id": 159,
+            "parent_id": 157,
+            "content": "давать необходимые Стороне разъяснения по интересующим ее вопросам в ходе подготовки к проведению процедуры медиации, в том числе предоставлять по требованию Сторон необходимую информацию о требованиях законодательства РК, касающихся интересующего Стороны вопроса по поводу организации и проведения процедуры медиации;",
+            "content_type": "point",
+            "lang_id": 2,
+            "show_status_id": 1,
+            "sort_num": 2
+        },
+        {
+            "point_id": 160,
+            "parent_id": 157,
+            "content": "обеспечивать конфиденциальность сведений, документов и иных материалов, получаемых и составляемых в ходе работы в рамках настоящего договора, не разглашать их содержание без взаимного согласия сторон.",
+            "content_type": "point",
+            "lang_id": 2,
+            "show_status_id": 1,
+            "sort_num": 3
+        },
+        {
+            "point_id": 161,
+            "parent_id": 149,
+            "content": "Медиатор вправе:",
+            "content_type": "point",
+            "lang_id": 2,
+            "show_status_id": 1,
+            "sort_num": 4
+        },
+        {
+            "point_id": 162,
+            "parent_id": 161,
+            "content": "самостоятельно определять способы и методы организации и подготовки к проведению процедуры медиации по согласованию со Сторонами;",
+            "content_type": "point",
+            "lang_id": 2,
+            "show_status_id": 1,
+            "sort_num": 1
+        },
+        {
+            "point_id": 163,
+            "parent_id": 161,
+            "content": "получать от Сторон разъяснения в устной форме по возникшим в ходе обеспечения проведения процедуры медиации вопросам.",
+            "content_type": "point",
+            "lang_id": 2,
+            "show_status_id": 1,
+            "sort_num": 2
+        },
+        {
+            "point_id": 164,
+            "parent_id": 149,
+            "content": "Стороны согласны с тем, что в течение всей процедуры медиации медиатор может встречаться и поддерживать связь как со всеми сторонами вместе, так и с каждой из них в отдельности.",
+            "content_type": "point",
+            "lang_id": 2,
+            "show_status_id": 1,
+            "sort_num": 5
+        },
+        {
+            "point_id": 165,
+            "parent_id": 149,
+            "content": "Сторона, медиатор, а также другие лица, присутствовавшие при проведении процедуры медиации, независимо от того, связаны ли судебное разбирательство, третейское разбирательство со спором, который являлся предметом процедуры медиации, не вправе ссылаться, если стороны не договорились об ином, в ходе судебного разбирательства или третейского разбирательства на информацию о:<br>- предложении одной из сторон о применении процедуры медиации, равно как и готовности одной из сторон к участию в проведении данной процедуры;<br>- мнениях или предложениях, высказанных одной из сторон в отношении возможности урегулирования спора;<br>- признаниях, сделанных одной из сторон в ходе проведения процедуры медиации;<br>- готовности одной из сторон принять предложение медиатора или другой стороны об урегулировании спора.",
+            "content_type": "point",
+            "lang_id": 2,
+            "show_status_id": 1,
+            "sort_num": 6
+        },
+        {
+            "point_id": 166,
+            "parent_id": 149,
+            "content": "Стороны обязуются не вызывать медиатора в качестве свидетеля в суд или третейский суд для дачи показаний об обстоятельствах, которые стали ему известны в связи с исполнением соответствующих обязанностей медиатора в данной процедуре.",
+            "content_type": "point",
+            "lang_id": 2,
+            "show_status_id": 1,
+            "sort_num": 7
+        },
+        {
+            "point_id": 167,
+            "parent_id": 149,
+            "content": "Медиатор не вправе:<br>- быть представителем какой-либо стороны;<br>- оказывать какой-либо стороне юридическую, консультационную или иную помощь;<br>- осуществлять деятельность медиатора, если при проведении процедуры медиации он лично (прямо или косвенно) заинтересован в ее результате, в том числе состоит с лицом, являющимся одной из сторон, в родственных отношениях.",
+            "content_type": "point",
+            "lang_id": 2,
+            "show_status_id": 1,
+            "sort_num": 8
+        },
+        {
+            "point_id": 168,
+            "parent_id": 149,
+            "content": "В случае, если медиатор получил от одной из сторон информацию, относящуюся к процедуре медиации, он может раскрыть такую информацию другой стороне только с согласия стороны, предоставившей информацию.",
+            "content_type": "point",
+            "lang_id": 2,
+            "show_status_id": 1,
+            "sort_num": 9
+        },
+        {
+            "point_id": 169,
+            "parent_id": 149,
+            "content": "Стороны обязаны в отношениях друг с другом и в отношении медиатора воздерживаться от действий или поведения, которые могут осложнить ход процедуры медиации или создать препятствия для достижения согласия.",
+            "content_type": "point",
+            "lang_id": 2,
+            "show_status_id": 1,
+            "sort_num": 10
+        },
+        {
+            "point_id": 170,
+            "parent_id": 149,
+            "content": "Каждая из Сторон сохраняет все права на защиту своих интересов любыми способами, не запрещенными законом.",
+            "content_type": "point",
+            "lang_id": 2,
+            "show_status_id": 1,
+            "sort_num": 11
+        },
+        {
+            "point_id": 171,
+            "parent_id": 149,
+            "content": "Стороны обязуются в оговоренный настоящим Соглашением срок воздерживаться от обращения в суд, третейский суд с иском, предмет которого прямо или косвенно совпадает с предметом спора и урегулирование которого производится Сторонами с помощью процедуры медиации в соответствии с настоящим Соглашением.",
+            "content_type": "point",
+            "lang_id": 2,
+            "show_status_id": 1,
+            "sort_num": 12
+        },
+        {
+            "point_id": 172,
+            "parent_id": 149,
+            "content": "Каждая из Сторон вправе в любой момент и без объяснения причин выйти из процедуры медиации на основании соответствующего письменного заявления, которое должно быть передано медиатору, а также в установленных законом случаях.",
+            "content_type": "point",
+            "lang_id": 2,
+            "show_status_id": 1,
+            "sort_num": 13
+        },
+        {
+            "point_id": 173,
+            "parent_id": null,
+            "content": "<strong>ПОРЯДОК ОБЕСПЕЧЕНИЯ ПОДГОТОВКИ К ПРОВЕДЕНИЮ ПРОЦЕДУРЫ МЕДИАЦИИ<\/strong>",
+            "content_type": "point",
+            "lang_id": 2,
+            "show_status_id": 1,
+            "sort_num": 3
+        },
+        {
+            "point_id": 174,
+            "parent_id": 173,
+            "content": "Подготовка к проведению процедуры медиации по настоящему договору проводится Медиатором в соответствии с требованиями законодательства.",
+            "content_type": "point",
+            "lang_id": 2,
+            "show_status_id": 1,
+            "sort_num": 1
+        },
+        {
+            "point_id": 175,
+            "parent_id": 173,
+            "content": "Обеспечение подготовки к проведению процедуры медиации завершается в случае отказа Сторон (одной из Сторон), либо Медиатора по согласованию со Стороной, от проведения процедуры медиации; отказа другой стороны спора от предложения обратиться к процедуре медиации.",
+            "content_type": "point",
+            "lang_id": 2,
+            "show_status_id": 1,
+            "sort_num": 2
+        },
+        {
+            "point_id": 176,
+            "parent_id": null,
+            "content": "<strong>СТОИМОСТЬ И УСЛОВИЯ ОПЛАТЫ<\/strong>",
+            "content_type": "point",
+            "lang_id": 2,
+            "show_status_id": 1,
+            "sort_num": 4
+        },
+        {
+            "point_id": 177,
+            "parent_id": 176,
+            "content": "За организацию и проведение процедуры медиации по настоящему договору Сторона производит оплату в следующем порядке:",
+            "content_type": "point",
+            "lang_id": 2,
+            "show_status_id": 1,
+            "sort_num": 1
+        },
+        {
+            "point_id": 178,
+            "parent_id": 177,
+            "content": "<strong>_______ тенге<\/strong>, организационный сбор в качестве предоплаты за подготовку к проведению процедуры медиации. Организационный сбор возврату не подлежит независимо от того, состоится или нет процедура медиации, а также от результата процедуры медиации;",
+            "content_type": "point",
+            "lang_id": 2,
+            "show_status_id": 1,
+            "sort_num": 1
+        },
+        {
+            "point_id": 179,
+            "parent_id": 177,
+            "content": "Вознаграждение в сумме <strong>_______ тенге<\/strong> согласно выставленного Медиатором счета, которое выплачивается Стороной при достижении соглашения по результатам проведения процедуры медиации. Указанное вознаграждение не подлежит возврату в размере, соответствующем фактическому объему оказанных услуг и расходов Медиатора, понесенных в связи с заключением и исполнением настоящего договора, независимо от результата процедуры медиации.",
+            "content_type": "point",
+            "lang_id": 2,
+            "show_status_id": 1,
+            "sort_num": 2
+        },
+        {
+            "point_id": 180,
+            "parent_id": null,
+            "content": "<strong>ОТВЕТСТВЕННОСТЬ СТОРОН<\/strong>",
+            "content_type": "point",
+            "lang_id": 2,
+            "show_status_id": 1,
+            "sort_num": 5
+        },
+        {
+            "point_id": 181,
+            "parent_id": 180,
+            "content": "В случае невыполнения или ненадлежащего выполнения обязательств по настоящему договору сторона несет ответственность в соответствии с действующим законодательством Республики Казахстан.",
+            "content_type": "point",
+            "lang_id": 2,
+            "show_status_id": 1,
+            "sort_num": 1
+        },
+        {
+            "point_id": 182,
+            "parent_id": 180,
+            "content": "В случае не произведения оплаты в сроки, установленные настоящим договором, Медиатор вправе взыскать со Стороны неустойку в размере 0,5% от суммы долга за каждый день просрочки. Неустойка начисляется со дня предъявления Медиатором Стороне письменной претензии.",
+            "content_type": "point",
+            "lang_id": 2,
+            "show_status_id": 1,
+            "sort_num": 2
+        },
+        {
+            "point_id": 183,
+            "parent_id": null,
+            "content": "<strong>СРОК ДЕЙСТВИЯ И УСЛОВИЯ РАСТОРЖЕНИЯ ДОГОВОРА<\/strong>",
+            "content_type": "point",
+            "lang_id": 2,
+            "show_status_id": 1,
+            "sort_num": 6
+        },
+        {
+            "point_id": 184,
+            "parent_id": 183,
+            "content": "Настоящий договор вступает в силу с момента подписания Стороной данного договора и действует в течение 3 месяцев.",
+            "content_type": "point",
+            "lang_id": 2,
+            "show_status_id": 1,
+            "sort_num": 1
+        },
+        {
+            "point_id": 185,
+            "parent_id": 183,
+            "content": "Договор может быть расторгнут по соглашению стороны или в одностороннем порядке с уведомлением Медиатора и Стороны договора.",
+            "content_type": "point",
+            "lang_id": 2,
+            "show_status_id": 1,
+            "sort_num": 2
+        },
+        {
+            "point_id": 186,
+            "parent_id": null,
+            "content": "<strong>КОНФИДЕНЦИАЛЬНОСТЬ<\/strong>",
+            "content_type": "point",
+            "lang_id": 2,
+            "show_status_id": 1,
+            "sort_num": 7
+        },
+        {
+            "point_id": 187,
+            "parent_id": 186,
+            "content": "Стороны настоящим подтверждают, что информация, которой они обмениваются в рамках подготовки настоящего Договора, а также после заключения настоящего Договора, носит конфиденциальный характер, не может быть разглашена какой-либо третьей стороне без письменного согласия другой стороны договора.",
+            "content_type": "point",
+            "lang_id": 2,
+            "show_status_id": 1,
+            "sort_num": 1
+        },
+        {
+            "point_id": 188,
+            "parent_id": 186,
+            "content": "Обязательство о соблюдении конфиденциальности не затрагивает случаи предоставления информации органам исполнительной, судебной власти, правоохранительным органам, в порядке, установленном законодательством Республики Казахстан.",
+            "content_type": "point",
+            "lang_id": 2,
+            "show_status_id": 1,
+            "sort_num": 2
+        },
+        {
+            "point_id": 189,
+            "parent_id": null,
+            "content": "<strong>ЗАКЛЮЧИТЕЛЬНЫЕ ПОЛОЖЕНИЯ<\/strong>",
+            "content_type": "point",
+            "lang_id": 2,
+            "show_status_id": 1,
+            "sort_num": 8
+        },
+        {
+            "point_id": 190,
+            "parent_id": 189,
+            "content": "Настоящий договор является конфиденциальным, его содержание может быть раскрыто только для совершения определенных в соглашении действий и в иных случаях, предусмотренных законом, если стороны не договорятся об ином.",
+            "content_type": "point",
+            "lang_id": 2,
+            "show_status_id": 1,
+            "sort_num": 1
+        },
+        {
+            "point_id": 191,
+            "parent_id": 189,
+            "content": "Согласно п.1 ст.10 Закона об электронном документе и электронной цифровой подписи РК, \"Электронная цифровая подпись\" равнозначна собственноручной подписи подписывающего лица и влечет одинаковые юридические последствия.",
+            "content_type": "point",
+            "lang_id": 2,
+            "show_status_id": 1,
+            "sort_num": 2
+        },
+        {
+            "point_id": 192,
+            "parent_id": 189,
+            "content": "<u>\"Стороны\" уведомлены, что согласно п.5 и п.6 ст. 640 Кодекса РК «Об административных правонарушениях» за незаконную передачу закрытого ключа электронной цифровой подписи другим лицам, а так же использование закрытого ключа электронной цифровой подписи другого лица, влечет административную ответственность.<\/u>",
+            "content_type": "point",
+            "lang_id": 2,
+            "show_status_id": 1,
+            "sort_num": 3
+        },
+        {
+            "point_id": 193,
+            "parent_id": null,
+            "content": "<strong>ШАРТТЫҢ МӘНІ<\/strong>",
+            "content_type": "point",
+            "lang_id": 1,
+            "show_status_id": 1,
+            "sort_num": 1
+        },
+        {
+            "point_id": 194,
+            "parent_id": 193,
+            "content": "Тарап тапсырады, ал Медиатор Тарап жүгінген дауды шешу үшін медиация рәсімін жүргізу жөніндегі міндеттемелерді өзіне қабылдайды.",
+            "content_type": "point",
+            "lang_id": 1,
+            "show_status_id": 1,
+            "sort_num": 1
+        },
+        {
+            "point_id": 195,
+            "parent_id": 193,
+            "content": "Тарап Медиатор көрсеткен қызметтерге осы шартта көзделген талаптарға сәйкес ақы төлеуге міндеттенеді.",
+            "content_type": "point",
+            "lang_id": 1,
+            "show_status_id": 1,
+            "sort_num": 2
+        },
+        {
+            "point_id": 196,
+            "parent_id": 193,
+            "content": "Медиация рәсімін жүргізу тілі – қазақ тілі.",
+            "content_type": "point",
+            "lang_id": 1,
+            "show_status_id": 1,
+            "sort_num": 3
+        },
+        {
+            "point_id": 197,
+            "parent_id": null,
+            "content": "<strong>ТАРАПТАРДЫҢ ҚҰҚЫҚТАРЫ МЕН МІНДЕТТЕРІ<\/strong>",
+            "content_type": "point",
+            "lang_id": 1,
+            "show_status_id": 1,
+            "sort_num": 2
+        },
+        {
+            "point_id": 198,
+            "parent_id": 197,
+            "content": "Тарап міндетті:",
+            "content_type": "point",
+            "lang_id": 1,
+            "show_status_id": 1,
+            "sort_num": 1
+        },
+        {
+            "point_id": 199,
+            "parent_id": 198,
+            "content": "Медиаторға оның сұрауы бойынша медиация рәсімін жүргізу үшін қажетті құжаттарды және өзге де қажетті ақпаратты ұсынуға;",
+            "content_type": "point",
+            "lang_id": 1,
+            "show_status_id": 1,
+            "sort_num": 1
+        },
+        {
+            "point_id": 200,
+            "parent_id": 198,
+            "content": "медиация рәсімін жүргізуге дайындық барысында Медиаторды қызықтыратын мәселелер бойынша оған қажетті түсініктемелер беруге;",
+            "content_type": "point",
+            "lang_id": 1,
+            "show_status_id": 1,
+            "sort_num": 2
+        },
+        {
+            "point_id": 201,
+            "parent_id": 198,
+            "content": "осы шарттың талаптарына сәйкес ақыны уақтылы және толық көлемде төлеуге.",
+            "content_type": "point",
+            "lang_id": 1,
+            "show_status_id": 1,
+            "sort_num": 3
+        },
+        {
+            "point_id": 202,
+            "parent_id": 197,
+            "content": "Тарап құқылы:",
+            "content_type": "point",
+            "lang_id": 1,
+            "show_status_id": 1,
+            "sort_num": 2
+        },
+        {
+            "point_id": 203,
+            "parent_id": 202,
+            "content": "осы шарт бойынша өзіне алған міндеттемелерді сақтай отырып, медиация рәсімін жүргізуден бас тартуға;",
+            "content_type": "point",
+            "lang_id": 1,
+            "show_status_id": 1,
+            "sort_num": 1
+        },
+        {
+            "point_id": 204,
+            "parent_id": 202,
+            "content": "осы шарт бойынша медиация рәсімін жүргізуге дайындық барысында туындаған мәселелер бойынша Медиатордан ауызша түсініктемелер алуға.",
+            "content_type": "point",
+            "lang_id": 1,
+            "show_status_id": 1,
+            "sort_num": 2
+        },
+        {
+            "point_id": 205,
+            "parent_id": 197,
+            "content": "Медиатор міндетті:",
+            "content_type": "point",
+            "lang_id": 1,
+            "show_status_id": 1,
+            "sort_num": 3
+        },
+        {
+            "point_id": 206,
+            "parent_id": 205,
+            "content": "медиация рәсімін жүргізуге дайындықты Қазақстан Республикасының заңнамасына, «Медиация туралы» ҚР Заңына сәйкес қамтамасыз етуге;",
+            "content_type": "point",
+            "lang_id": 1,
+            "show_status_id": 1,
+            "sort_num": 1
+        },
+        {
+            "point_id": 207,
+            "parent_id": 205,
+            "content": "медиация рәсімін жүргізуге дайындық барысында Тарапты қызықтыратын мәселелер бойынша оған қажетті түсініктемелер беруге, оның ішінде Тараптардың талап етуі бойынша медиация рәсімін ұйымдастыру және жүргізу мәселесіне қатысты ҚР заңнамасының талаптары туралы қажетті ақпаратты ұсынуға;",
+            "content_type": "point",
+            "lang_id": 1,
+            "show_status_id": 1,
+            "sort_num": 2
+        },
+        {
+            "point_id": 208,
+            "parent_id": 205,
+            "content": "осы шарт шеңберіндегі жұмыс барысында алынатын және жасалатын мәліметтердің, құжаттардың және өзге де материалдардың құпиялылығын қамтамасыз етуге, тараптардың өзара келісімінсіз олардың мазмұнын жария етпеуге.",
+            "content_type": "point",
+            "lang_id": 1,
+            "show_status_id": 1,
+            "sort_num": 3
+        },
+        {
+            "point_id": 209,
+            "parent_id": 197,
+            "content": "Медиатор құқылы:",
+            "content_type": "point",
+            "lang_id": 1,
+            "show_status_id": 1,
+            "sort_num": 4
+        },
+        {
+            "point_id": 210,
+            "parent_id": 209,
+            "content": "Тараптармен келісе отырып, медиация рәсімін ұйымдастыру және оны жүргізуге дайындық тәсілдері мен әдістерін дербес айқындауға;",
+            "content_type": "point",
+            "lang_id": 1,
+            "show_status_id": 1,
+            "sort_num": 1
+        },
+        {
+            "point_id": 211,
+            "parent_id": 209,
+            "content": "медиация рәсімін жүргізуді қамтамасыз ету барысында туындаған мәселелер бойынша Тараптардан ауызша түсініктемелер алуға.",
+            "content_type": "point",
+            "lang_id": 1,
+            "show_status_id": 1,
+            "sort_num": 2
+        },
+        {
+            "point_id": 212,
+            "parent_id": 197,
+            "content": "Тараптар медиация рәсімінің бүкіл барысында медиатордың барлық тараптармен бірге де, олардың әрқайсысымен жеке де кездесіп, байланыс жасай алатынымен келіседі.",
+            "content_type": "point",
+            "lang_id": 1,
+            "show_status_id": 1,
+            "sort_num": 5
+        },
+        {
+            "point_id": 213,
+            "parent_id": 197,
+            "content": "Тарап, медиатор, сондай-ақ медиация рәсімін жүргізу кезінде қатысқан өзге де тұлғалар сот талқылауының, төрелік талқылаудың медиация рәсімінің мәні болған даумен байланысты-байланысты еместігіне қарамастан, егер тараптар өзгеше келіспесе, сот талқылауы немесе төрелік талқылау барысында мыналар туралы ақпаратқа сілтеме жасауға құқылы емес:<br>- тараптардың бірінің медиация рәсімін қолдану туралы ұсынысы, сондай-ақ тараптардың бірінің осы рәсімді жүргізуге қатысуға дайындығы;<br>- тараптардың бірінің дауды реттеу мүмкіндігіне қатысты айтқан пікірлері немесе ұсыныстары;<br>- медиация рәсімін жүргізу барысында тараптардың бірі жасаған мойындаулар;<br>- тараптардың бірінің медиатордың немесе басқа тараптың дауды реттеу туралы ұсынысын қабылдауға дайындығы.",
+            "content_type": "point",
+            "lang_id": 1,
+            "show_status_id": 1,
+            "sort_num": 6
+        },
+        {
+            "point_id": 214,
+            "parent_id": 197,
+            "content": "Тараптар медиаторды осы рәсімде медиатордың тиісті міндеттерін орындауына байланысты оған белгілі болған мән-жайлар туралы айғақтар беру үшін сотқа немесе төрелік сотқа куә ретінде шақырмауға міндеттенеді.",
+            "content_type": "point",
+            "lang_id": 1,
+            "show_status_id": 1,
+            "sort_num": 7
+        },
+        {
+            "point_id": 215,
+            "parent_id": 197,
+            "content": "Медиатордың:<br>- қандай да бір тараптың өкілі болуға;<br>- қандай да бір тарапқа заң, консультациялық немесе өзге де көмек көрсетуге;<br>- егер медиация рәсімін жүргізу кезінде ол оның нәтижесіне жеке өзі (тікелей немесе жанама) мүдделі болса, оның ішінде тараптардың бірі болып табылатын тұлғамен туыстық қатынаста тұрса, медиатор қызметін жүзеге асыруға құқығы жоқ.",
+            "content_type": "point",
+            "lang_id": 1,
+            "show_status_id": 1,
+            "sort_num": 8
+        },
+        {
+            "point_id": 216,
+            "parent_id": 197,
+            "content": "Егер медиатор тараптардың бірінен медиация рәсіміне қатысты ақпарат алса, ол мұндай ақпаратты басқа тарапқа тек ақпаратты ұсынған тараптың келісімімен ғана аша алады.",
+            "content_type": "point",
+            "lang_id": 1,
+            "show_status_id": 1,
+            "sort_num": 9
+        },
+        {
+            "point_id": 217,
+            "parent_id": 197,
+            "content": "Тараптар бір-бірімен және медиатормен қарым-қатынаста медиация рәсімінің барысын қиындатуы немесе келісімге қол жеткізуге кедергі келтіруі мүмкін әрекеттерден немесе мінез-құлықтан бас тартуға міндетті.",
+            "content_type": "point",
+            "lang_id": 1,
+            "show_status_id": 1,
+            "sort_num": 10
+        },
+        {
+            "point_id": 218,
+            "parent_id": 197,
+            "content": "Тараптардың әрқайсысы өз мүдделерін заңмен тыйым салынбаған кез келген тәсілдермен қорғауға арналған барлық құқықтарын сақтайды.",
+            "content_type": "point",
+            "lang_id": 1,
+            "show_status_id": 1,
+            "sort_num": 11
+        },
+        {
+            "point_id": 219,
+            "parent_id": 197,
+            "content": "Тараптар осы Келісімде келісілген мерзім ішінде нысанасы медиация рәсімінің көмегімен осы Келісімге сәйкес Тараптар реттейтін дау нысанасымен тікелей немесе жанама түрде сәйкес келетін талап арызбен сотқа, төрелік сотқа жүгінуден бас тартуға міндеттенеді.",
+            "content_type": "point",
+            "lang_id": 1,
+            "show_status_id": 1,
+            "sort_num": 12
+        },
+        {
+            "point_id": 220,
+            "parent_id": 197,
+            "content": "Тараптардың әрқайсысы кез келген уақытта және себебін түсіндірместен медиаторға берілуге тиіс тиісті жазбаша өтініш негізінде, сондай-ақ заңда белгіленген жағдайларда медиация рәсімінен шығуға құқылы.",
+            "content_type": "point",
+            "lang_id": 1,
+            "show_status_id": 1,
+            "sort_num": 13
+        },
+        {
+            "point_id": 221,
+            "parent_id": null,
+            "content": "<strong>МЕДИАЦИЯ РӘСІМІН ЖҮРГІЗУГЕ ДАЙЫНДЫҚТЫ ҚАМТАМАСЫЗ ЕТУ ТӘРТІБІ<\/strong>",
+            "content_type": "point",
+            "lang_id": 1,
+            "show_status_id": 1,
+            "sort_num": 3
+        },
+        {
+            "point_id": 222,
+            "parent_id": 221,
+            "content": "Осы шарт бойынша медиация рәсімін жүргізуге дайындықты Медиатор заңнаманың талаптарына сәйкес жүргізеді.",
+            "content_type": "point",
+            "lang_id": 1,
+            "show_status_id": 1,
+            "sort_num": 1
+        },
+        {
+            "point_id": 223,
+            "parent_id": 221,
+            "content": "Медиация рәсімін жүргізуге дайындықты қамтамасыз ету Тараптар (Тараптардың бірі) не Тараппен келісім бойынша Медиатор медиация рәсімін жүргізуден бас тартқан; даудың екінші тарапы медиация рәсіміне жүгіну туралы ұсыныстан бас тартқан жағдайда аяқталады.",
+            "content_type": "point",
+            "lang_id": 1,
+            "show_status_id": 1,
+            "sort_num": 2
+        },
+        {
+            "point_id": 224,
+            "parent_id": null,
+            "content": "<strong>ҚҰНЫ ЖӘНЕ ТӨЛЕМ ТАЛАПТАРЫ<\/strong>",
+            "content_type": "point",
+            "lang_id": 1,
+            "show_status_id": 1,
+            "sort_num": 4
+        },
+        {
+            "point_id": 225,
+            "parent_id": 224,
+            "content": "Осы шарт бойынша медиация рәсімін ұйымдастырғаны және жүргізгені үшін Тарап төлемді мынадай тәртіппен жүргізеді:",
+            "content_type": "point",
+            "lang_id": 1,
+            "show_status_id": 1,
+            "sort_num": 1
+        },
+        {
+            "point_id": 226,
+            "parent_id": 225,
+            "content": "<strong>_______ теңге<\/strong> – медиация рәсімін жүргізуге дайындық үшін алдын ала төлем ретіндегі ұйымдастыру алымы. Ұйымдастыру алымы медиация рәсімінің өткізілген-өткізілмегеніне, сондай-ақ медиация рәсімінің нәтижесіне қарамастан қайтарылмайды;",
+            "content_type": "point",
+            "lang_id": 1,
+            "show_status_id": 1,
+            "sort_num": 1
+        },
+        {
+            "point_id": 227,
+            "parent_id": 225,
+            "content": "Медиатор ұсынған шотқа сәйкес <strong>_______ теңге<\/strong> сомасындағы сыйақы, ол медиация рәсімін жүргізу нәтижелері бойынша келісімге қол жеткізілген кезде Тарап тарапынан төленеді. Көрсетілген сыйақы медиация рәсімінің нәтижесіне қарамастан нақты көрсетілген қызметтер көлеміне және Медиатордың осы шартты жасасуына және орындауына байланысты шеккен шығыстарына сәйкес келетін мөлшерде қайтарылмайды.",
+            "content_type": "point",
+            "lang_id": 1,
+            "show_status_id": 1,
+            "sort_num": 2
+        },
+        {
+            "point_id": 228,
+            "parent_id": null,
+            "content": "<strong>ТАРАПТАРДЫҢ ЖАУАПКЕРШІЛІГІ<\/strong>",
+            "content_type": "point",
+            "lang_id": 1,
+            "show_status_id": 1,
+            "sort_num": 5
+        },
+        {
+            "point_id": 229,
+            "parent_id": 228,
+            "content": "Осы шарт бойынша міндеттемелер орындалмаған немесе тиісінше орындалмаған жағдайда тарап Қазақстан Республикасының қолданыстағы заңнамасына сәйкес жауапты болады.",
+            "content_type": "point",
+            "lang_id": 1,
+            "show_status_id": 1,
+            "sort_num": 1
+        },
+        {
+            "point_id": 230,
+            "parent_id": 228,
+            "content": "Осы шартта белгіленген мерзімде төлем жүргізілмеген жағдайда Медиатор Тараптан мерзімі өткен әрбір күн үшін борыш сомасының 0,5% мөлшерінде тұрақсыздық айыбын өндіріп алуға құқылы. Тұрақсыздық айыбы Медиатор Тарапқа жазбаша талап қойған күннен бастап есептеледі.",
+            "content_type": "point",
+            "lang_id": 1,
+            "show_status_id": 1,
+            "sort_num": 2
+        },
+        {
+            "point_id": 231,
+            "parent_id": null,
+            "content": "<strong>ШАРТТЫҢ ҚОЛДАНЫЛУ МЕРЗІМІ ЖӘНЕ ОНЫ БҰЗУ ТАЛАПТАРЫ<\/strong>",
+            "content_type": "point",
+            "lang_id": 1,
+            "show_status_id": 1,
+            "sort_num": 6
+        },
+        {
+            "point_id": 232,
+            "parent_id": 231,
+            "content": "Осы шарт Тарап оған қол қойған сәттен бастап күшіне енеді және 3 ай бойы қолданылады.",
+            "content_type": "point",
+            "lang_id": 1,
+            "show_status_id": 1,
+            "sort_num": 1
+        },
+        {
+            "point_id": 233,
+            "parent_id": 231,
+            "content": "Шарт тараптың келісімі бойынша немесе Медиаторды және Шарт Тарапын хабардар ете отырып, біржақты тәртіппен бұзылуы мүмкін.",
+            "content_type": "point",
+            "lang_id": 1,
+            "show_status_id": 1,
+            "sort_num": 2
+        },
+        {
+            "point_id": 234,
+            "parent_id": null,
+            "content": "<strong>ҚҰПИЯЛЫЛЫҚ<\/strong>",
+            "content_type": "point",
+            "lang_id": 1,
+            "show_status_id": 1,
+            "sort_num": 7
+        },
+        {
+            "point_id": 235,
+            "parent_id": 234,
+            "content": "Тараптар осы Шартты дайындау шеңберінде, сондай-ақ осы Шарт жасалғаннан кейін алмасатын ақпараттың құпия сипатта болатынын және шарттың басқа тарапының жазбаша келісімінсіз қандай да бір үшінші тарапқа жария етілмейтінін осы арқылы растайды.",
+            "content_type": "point",
+            "lang_id": 1,
+            "show_status_id": 1,
+            "sort_num": 1
+        },
+        {
+            "point_id": 236,
+            "parent_id": 234,
+            "content": "Құпиялылықты сақтау міндеттемесі Қазақстан Республикасының заңнамасында белгіленген тәртіппен атқарушы, сот билігі органдарына, құқық қорғау органдарына ақпарат беру жағдайларына қолданылмайды.",
+            "content_type": "point",
+            "lang_id": 1,
+            "show_status_id": 1,
+            "sort_num": 2
+        },
+        {
+            "point_id": 237,
+            "parent_id": null,
+            "content": "<strong>ҚОРЫТЫНДЫ ЕРЕЖЕЛЕР<\/strong>",
+            "content_type": "point",
+            "lang_id": 1,
+            "show_status_id": 1,
+            "sort_num": 8
+        },
+        {
+            "point_id": 238,
+            "parent_id": 237,
+            "content": "Осы шарт құпия болып табылады, егер тараптар өзгеше келіспесе, оның мазмұны келісімде айқындалған әрекеттерді жасау үшін және заңда көзделген өзге де жағдайларда ғана ашылуы мүмкін.",
+            "content_type": "point",
+            "lang_id": 1,
+            "show_status_id": 1,
+            "sort_num": 1
+        },
+        {
+            "point_id": 239,
+            "parent_id": 237,
+            "content": "«Электрондық құжат және электрондық цифрлық қолтаңба туралы» ҚР Заңының 10-бабының 1-тармағына сәйкес «Электрондық цифрлық қолтаңба» қол қоюшы тұлғаның өз қолымен қойған қолтаңбасына тең және бірдей заңдық салдарға әкеп соғады.",
+            "content_type": "point",
+            "lang_id": 1,
+            "show_status_id": 1,
+            "sort_num": 2
+        },
+        {
+            "point_id": 240,
+            "parent_id": 237,
+            "content": "<u>«Тараптар» «Әкімшілік құқық бұзушылық туралы» ҚР Кодексінің 640-бабының 5 және 6-тармақтарына сәйкес электрондық цифрлық қолтаңбаның жабық кілтін басқа тұлғаларға заңсыз беру, сондай-ақ басқа тұлғаның электрондық цифрлық қолтаңбасының жабық кілтін пайдалану әкімшілік жауаптылыққа әкеп соғатыны туралы хабардар етілді.<\/u>",
+            "content_type": "point",
+            "lang_id": 1,
+            "show_status_id": 1,
+            "sort_num": 3
+        }
+    ],
+    "show_status": [
+        {
+            "show_status_id": 1,
+            "show_status_slug": "show"
+        },
+        {
+            "show_status_id": 2,
+            "show_status_slug": "hide"
+        }
+    ],
+    "show_status_lang": [
+        {
+            "id": 1,
+            "show_status_name": "Көрсету",
+            "show_status_id": 1,
+            "lang_id": 1
+        },
+        {
+            "id": 2,
+            "show_status_name": "Показывать",
+            "show_status_id": 1,
+            "lang_id": 2
+        },
+        {
+            "id": 3,
+            "show_status_name": "Көрсетпеу",
+            "show_status_id": 2,
+            "lang_id": 1
+        },
+        {
+            "id": 4,
+            "show_status_name": "Не показывать",
+            "show_status_id": 2,
+            "lang_id": 2
+        }
+    ],
+    "types_of_agreements": [
+        {
+            "agreement_type_id": 1,
+            "agreement_slug": "civil_law",
+            "agreement_type_component": "",
+            "parent_id": null,
+            "show_status_id": 1
+        },
+        {
+            "agreement_type_id": 2,
+            "agreement_slug": "criminal_law",
+            "agreement_type_component": "",
+            "parent_id": null,
+            "show_status_id": 2
+        },
+        {
+            "agreement_type_id": 3,
+            "agreement_slug": "administrative_law",
+            "agreement_type_component": "",
+            "parent_id": null,
+            "show_status_id": 2
+        },
+        {
+            "agreement_type_id": 4,
+            "agreement_slug": "family_law",
+            "agreement_type_component": "",
+            "parent_id": null,
+            "show_status_id": 1
+        },
+        {
+            "agreement_type_id": 5,
+            "agreement_slug": "purchase_and_sale",
+            "agreement_type_component": "",
+            "parent_id": 1,
+            "show_status_id": 1
+        },
+        {
+            "agreement_type_id": 6,
+            "agreement_slug": "debt_repayment",
+            "agreement_type_component": "debtRepayment",
+            "parent_id": 1,
+            "show_status_id": 1
+        },
+        {
+            "agreement_type_id": 7,
+            "agreement_slug": "intentional_infliction_of_minor_harm_to_health",
+            "agreement_type_component": "",
+            "parent_id": 2,
+            "show_status_id": 2
+        },
+        {
+            "agreement_type_id": 8,
+            "agreement_slug": "intentional_infliction_of_moderate_harm_to_health",
+            "agreement_type_component": "",
+            "parent_id": 2,
+            "show_status_id": 2
+        },
+        {
+            "agreement_type_id": 9,
+            "agreement_slug": "beatings",
+            "agreement_type_component": "",
+            "parent_id": 2,
+            "show_status_id": 2
+        },
+        {
+            "agreement_type_id": 10,
+            "agreement_slug": "the_torture",
+            "agreement_type_component": "",
+            "parent_id": 2,
+            "show_status_id": 2
+        },
+        {
+            "agreement_type_id": 11,
+            "agreement_slug": "negligent_injury_to_health",
+            "agreement_type_component": "",
+            "parent_id": 2,
+            "show_status_id": 2
+        },
+        {
+            "agreement_type_id": 12,
+            "agreement_slug": "menace",
+            "agreement_type_component": "",
+            "parent_id": 2,
+            "show_status_id": 2
+        },
+        {
+            "agreement_type_id": 13,
+            "agreement_slug": "offense",
+            "agreement_type_component": "",
+            "parent_id": 2,
+            "show_status_id": 2
+        },
+        {
+            "agreement_type_id": 14,
+            "agreement_slug": "petty_theft",
+            "agreement_type_component": "",
+            "parent_id": 2,
+            "show_status_id": 2
+        },
+        {
+            "agreement_type_id": 15,
+            "agreement_slug": "theft",
+            "agreement_type_component": "",
+            "parent_id": 2,
+            "show_status_id": 2
+        },
+        {
+            "agreement_type_id": 16,
+            "agreement_slug": "fraud",
+            "agreement_type_component": "",
+            "parent_id": 2,
+            "show_status_id": 2
+        },
+        {
+            "agreement_type_id": 17,
+            "agreement_slug": "intentional_destruction_or_damage_of_other_people's_property",
+            "agreement_type_component": "",
+            "parent_id": 2,
+            "show_status_id": 2
+        },
+        {
+            "agreement_type_id": 18,
+            "agreement_slug": "violation_of_traffic_rules_or_vehicle_operation_by_persons_driving_vehicles",
+            "agreement_type_component": "",
+            "parent_id": 2,
+            "show_status_id": 2
+        },
+        {
+            "agreement_type_id": 19,
+            "agreement_slug": "illegal_actions_in_the_sphere_of_family_and_household_relations",
+            "agreement_type_component": "",
+            "parent_id": 3,
+            "show_status_id": 2
+        },
+        {
+            "agreement_type_id": 20,
+            "agreement_slug": "violation_of_traffic_rules_by_drivers_of_vehicles,_resulting_in_injury_to_human_health,_damage_to_vehicles_or_other_property",
+            "agreement_type_component": "",
+            "parent_id": 2,
+            "show_status_id": 2
+        },
+        {
+            "agreement_type_id": 21,
+            "agreement_slug": "alimony_payments",
+            "agreement_type_component": "alimonyPayments",
+            "parent_id": 4,
+            "show_status_id": 1
+        },
+        {
+            "agreement_type_id": 22,
+            "agreement_slug": "determining_the_place_of_residence",
+            "agreement_type_component": "determiningPlace",
+            "parent_id": 4,
+            "show_status_id": 1
+        },
+        {
+            "agreement_type_id": 23,
+            "agreement_slug": "division_of_property",
+            "agreement_type_component": "",
+            "parent_id": 4,
+            "show_status_id": 2
+        },
+        {
+            "agreement_type_id": 24,
+            "agreement_slug": "hooliganism",
+            "agreement_type_component": "",
+            "parent_id": 2,
+            "show_status_id": 2
+        },
+        {
+            "agreement_type_id": 25,
+            "agreement_slug": "rent",
+            "agreement_type_component": "",
+            "parent_id": 1,
+            "show_status_id": 1
+        },
+        {
+            "agreement_type_id": 26,
+            "agreement_slug": "rent_car",
+            "agreement_type_component": "rentCar",
+            "parent_id": 25,
+            "show_status_id": 1
+        },
+        {
+            "agreement_type_id": 27,
+            "agreement_slug": "arbitary",
+            "agreement_type_component": "arbitary",
+            "parent_id": null,
+            "show_status_id": 1
+        },
+        {
+            "agreement_type_id": 28,
+            "agreement_slug": "custom",
+            "agreement_type_component": "custom",
+            "parent_id": null,
+            "show_status_id": 1
+        }
+    ],
+    "types_of_agreements_lang": [
+        {
+            "id": 1,
+            "agreement_type_name": "Азаматтық құқық",
+            "agreement_type_id": 1,
+            "lang_id": 1
+        },
+        {
+            "id": 2,
+            "agreement_type_name": "Гражданское право",
+            "agreement_type_id": 1,
+            "lang_id": 2
+        },
+        {
+            "id": 3,
+            "agreement_type_name": "Қылмыстық құқық",
+            "agreement_type_id": 2,
+            "lang_id": 1
+        },
+        {
+            "id": 4,
+            "agreement_type_name": "Уголовное право",
+            "agreement_type_id": 2,
+            "lang_id": 2
+        },
+        {
+            "id": 5,
+            "agreement_type_name": "Әкімшілік құқық",
+            "agreement_type_id": 3,
+            "lang_id": 1
+        },
+        {
+            "id": 6,
+            "agreement_type_name": "Административное право",
+            "agreement_type_id": 3,
+            "lang_id": 2
+        },
+        {
+            "id": 7,
+            "agreement_type_name": "Отбасы құқығы",
+            "agreement_type_id": 4,
+            "lang_id": 1
+        },
+        {
+            "id": 8,
+            "agreement_type_name": "Семейное право",
+            "agreement_type_id": 4,
+            "lang_id": 2
+        },
+        {
+            "id": 9,
+            "agreement_type_name": "Сатып алу сату",
+            "agreement_type_id": 5,
+            "lang_id": 1
+        },
+        {
+            "id": 10,
+            "agreement_type_name": "Купля продажа",
+            "agreement_type_id": 5,
+            "lang_id": 2
+        },
+        {
+            "id": 11,
+            "agreement_type_name": "Қарызды өндіріп алу",
+            "agreement_type_id": 6,
+            "lang_id": 1
+        },
+        {
+            "id": 12,
+            "agreement_type_name": "Взыскание долга",
+            "agreement_type_id": 6,
+            "lang_id": 2
+        },
+        {
+            "id": 13,
+            "agreement_type_name": "Денсаулыққа қасақана жеңіл зиян келтiру",
+            "agreement_type_id": 7,
+            "lang_id": 1
+        },
+        {
+            "id": 14,
+            "agreement_type_name": "Умышленное причинение вреда здоровью легкой степени",
+            "agreement_type_id": 7,
+            "lang_id": 2
+        },
+        {
+            "id": 15,
+            "agreement_type_name": "Денсаулыққа қасақана ауырлығы орташа зиян келтiру",
+            "agreement_type_id": 8,
+            "lang_id": 1
+        },
+        {
+            "id": 16,
+            "agreement_type_name": "Умышленное причинение средней тяжести вреда здоровью",
+            "agreement_type_id": 8,
+            "lang_id": 2
+        },
+        {
+            "id": 17,
+            "agreement_type_name": "Ұрып-соғу",
+            "agreement_type_id": 9,
+            "lang_id": 1
+        },
+        {
+            "id": 18,
+            "agreement_type_name": "Побои",
+            "agreement_type_id": 9,
+            "lang_id": 2
+        },
+        {
+            "id": 19,
+            "agreement_type_name": "Қинау",
+            "agreement_type_id": 10,
+            "lang_id": 1
+        },
+        {
+            "id": 20,
+            "agreement_type_name": "Истязание",
+            "agreement_type_id": 10,
+            "lang_id": 2
+        },
+        {
+            "id": 21,
+            "agreement_type_name": "Денсаулыққа абайсызда зиян келтiру",
+            "agreement_type_id": 11,
+            "lang_id": 1
+        },
+        {
+            "id": 22,
+            "agreement_type_name": "Неосторожное причинение вреда здоровью",
+            "agreement_type_id": 11,
+            "lang_id": 2
+        },
+        {
+            "id": 23,
+            "agreement_type_name": "Қорқыту",
+            "agreement_type_id": 12,
+            "lang_id": 1
+        },
+        {
+            "id": 24,
+            "agreement_type_name": "Угроза",
+            "agreement_type_id": 12,
+            "lang_id": 2
+        },
+        {
+            "id": 25,
+            "agreement_type_name": "Қорлау",
+            "agreement_type_id": 13,
+            "lang_id": 1
+        },
+        {
+            "id": 26,
+            "agreement_type_name": "Оскорбление",
+            "agreement_type_id": 13,
+            "lang_id": 2
+        },
+        {
+            "id": 27,
+            "agreement_type_name": "Ұсақ-түйек жымқыру",
+            "agreement_type_id": 14,
+            "lang_id": 1
+        },
+        {
+            "id": 28,
+            "agreement_type_name": "Мелкое хищение",
+            "agreement_type_id": 14,
+            "lang_id": 2
+        },
+        {
+            "id": 29,
+            "agreement_type_name": "Ұрлық",
+            "agreement_type_id": 15,
+            "lang_id": 1
+        },
+        {
+            "id": 30,
+            "agreement_type_name": "Кража",
+            "agreement_type_id": 15,
+            "lang_id": 2
+        },
+        {
+            "id": 31,
+            "agreement_type_name": "Алаяқтық",
+            "agreement_type_id": 16,
+            "lang_id": 1
+        },
+        {
+            "id": 32,
+            "agreement_type_name": "Мошенничество",
+            "agreement_type_id": 16,
+            "lang_id": 2
+        },
+        {
+            "id": 33,
+            "agreement_type_name": "Бөтеннің мүлкін қасақана жою немесе бүлдiру",
+            "agreement_type_id": 17,
+            "lang_id": 1
+        },
+        {
+            "id": 34,
+            "agreement_type_name": "Умышленное уничтожение или повреждение чужого имущества",
+            "agreement_type_id": 17,
+            "lang_id": 2
+        },
+        {
+            "id": 35,
+            "agreement_type_name": "Бұзақылық",
+            "agreement_type_id": 24,
+            "lang_id": 1
+        },
+        {
+            "id": 36,
+            "agreement_type_name": "Хулиганство",
+            "agreement_type_id": 24,
+            "lang_id": 2
+        },
+        {
+            "id": 37,
+            "agreement_type_name": "Көлiк құралдарын басқаратын адамдардың жол жүрісі немесе көлiк құралдарын пайдалану қағидаларын бұзуы",
+            "agreement_type_id": 18,
+            "lang_id": 1
+        },
+        {
+            "id": 38,
+            "agreement_type_name": "Нарушение правил дорожного движения или эксплуатации транспортных средств лицами, управляющими транспортными средствами",
+            "agreement_type_id": 18,
+            "lang_id": 2
+        },
+        {
+            "id": 39,
+            "agreement_type_name": "Отбасы-тұрмыстық қатынастар аясындағы құқыққа қарсы әрекеттер",
+            "agreement_type_id": 19,
+            "lang_id": 1
+        },
+        {
+            "id": 40,
+            "agreement_type_name": "Противоправные действия в сфере семейно-бытовых отношений",
+            "agreement_type_id": 19,
+            "lang_id": 2
+        },
+        {
+            "id": 41,
+            "agreement_type_name": "Көлiк құралдары жүргiзушiлерінiң жол жүрісі қағидаларын адамдардың денсаулығына зиян келтiруге, көлiк құралдарының немесе өзге де мүлiктiң бүлінуіне алып келген бұзушылығы",
+            "agreement_type_id": 20,
+            "lang_id": 1
+        },
+        {
+            "id": 42,
+            "agreement_type_name": "Нарушение водителями транспортных средств правил дорожного движения, повлекшее причинение вреда здоровью людей, повреждение транспортных средств или иного имущества",
+            "agreement_type_id": 20,
+            "lang_id": 2
+        },
+        {
+            "id": 43,
+            "agreement_type_name": "Алимент",
+            "agreement_type_id": 21,
+            "lang_id": 1
+        },
+        {
+            "id": 44,
+            "agreement_type_name": "Алименты",
+            "agreement_type_id": 21,
+            "lang_id": 2
+        },
+        {
+            "id": 45,
+            "agreement_type_name": "Тұрғылықты жерін анықтау",
+            "agreement_type_id": 22,
+            "lang_id": 1
+        },
+        {
+            "id": 46,
+            "agreement_type_name": "Определение места жительства",
+            "agreement_type_id": 22,
+            "lang_id": 2
+        },
+        {
+            "id": 47,
+            "agreement_type_name": "Мүлікті бөлу",
+            "agreement_type_id": 23,
+            "lang_id": 1
+        },
+        {
+            "id": 48,
+            "agreement_type_name": "Раздел имущества",
+            "agreement_type_id": 23,
+            "lang_id": 2
+        },
+        {
+            "id": 49,
+            "agreement_type_name": "Жалға алу",
+            "agreement_type_id": 25,
+            "lang_id": 1
+        },
+        {
+            "id": 50,
+            "agreement_type_name": "Аренда",
+            "agreement_type_id": 25,
+            "lang_id": 2
+        },
+        {
+            "id": 51,
+            "agreement_type_name": "Автокөлікті жалға алу",
+            "agreement_type_id": 26,
+            "lang_id": 1
+        },
+        {
+            "id": 52,
+            "agreement_type_name": "Аренда транспортного средства",
+            "agreement_type_id": 26,
+            "lang_id": 2
+        },
+        {
+            "id": 53,
+            "agreement_type_name": "Келісімнің еркін түрі",
+            "agreement_type_id": 27,
+            "lang_id": 1
+        },
+        {
+            "id": 54,
+            "agreement_type_name": "Произвольный тип соглашения",
+            "agreement_type_id": 27,
+            "lang_id": 2
+        },
+        {
+            "id": 55,
+            "agreement_type_name": "Менің келісімге арналған еркін түрдегі үлгілерім",
+            "agreement_type_id": 28,
+            "lang_id": 1
+        },
+        {
+            "id": 56,
+            "agreement_type_name": "Мои произвольные шаблоны для соглашений",
+            "agreement_type_id": 28,
+            "lang_id": 2
+        }
+    ],
+    "types_of_attorney": [
+        {
+            "attorney_type_id": 1,
+            "attorney_type_slug": "general"
+        },
+        {
+            "attorney_type_id": 2,
+            "attorney_type_slug": "legal"
+        },
+        {
+            "attorney_type_id": 3,
+            "attorney_type_slug": "notarial"
+        }
+    ],
+    "types_of_attorney_lang": [
+        {
+            "id": 1,
+            "attorney_type_name": "Бас сенімхат",
+            "attorney_type_id": 1,
+            "lang_id": 1
+        },
+        {
+            "id": 2,
+            "attorney_type_name": "Генеральная доверенность",
+            "attorney_type_id": 1,
+            "lang_id": 2
+        },
+        {
+            "id": 3,
+            "attorney_type_name": "Заңды тұлғадан сенімхат",
+            "attorney_type_id": 2,
+            "lang_id": 1
+        },
+        {
+            "id": 4,
+            "attorney_type_name": "Доверенность от юридического лица",
+            "attorney_type_id": 2,
+            "lang_id": 2
+        },
+        {
+            "id": 5,
+            "attorney_type_name": "Нотариустан сенімхат",
+            "attorney_type_id": 3,
+            "lang_id": 1
+        },
+        {
+            "id": 6,
+            "attorney_type_name": "Доверенность от нотариуса",
+            "attorney_type_id": 3,
+            "lang_id": 2
+        }
+    ],
+    "types_of_legal_forms": [
+        {
+            "legal_form_id": 1,
+            "legal_form_slug": "individual_entrepreneur"
+        },
+        {
+            "legal_form_id": 2,
+            "legal_form_slug": "limited_liability_partnership"
+        },
+        {
+            "legal_form_id": 3,
+            "legal_form_slug": "peasant_farm"
+        }
+    ],
+    "types_of_legal_forms_lang": [
+        {
+            "id": 1,
+            "legal_form_name": "Жеке кәсіпкер",
+            "short_name": "ЖК",
+            "legal_form_id": 1,
+            "lang_id": 1
+        },
+        {
+            "id": 2,
+            "legal_form_name": "Индивидуальный предприниматель",
+            "short_name": "ИП",
+            "legal_form_id": 1,
+            "lang_id": 2
+        },
+        {
+            "id": 3,
+            "legal_form_name": "Жауапкершілігі шектеулі серіктестік",
+            "short_name": "ЖШС",
+            "legal_form_id": 2,
+            "lang_id": 1
+        },
+        {
+            "id": 4,
+            "legal_form_name": "Товарищество с ограниченной ответственностью",
+            "short_name": "ТОО",
+            "legal_form_id": 2,
+            "lang_id": 2
+        },
+        {
+            "id": 5,
+            "legal_form_name": "Шаруа қожалығы",
+            "short_name": "ШҚ",
+            "legal_form_id": 3,
+            "lang_id": 1
+        },
+        {
+            "id": 6,
+            "legal_form_name": "Крестьянское хозяйство",
+            "short_name": "КХ",
+            "legal_form_id": 3,
+            "lang_id": 2
+        }
+    ],
+    "types_of_locations": [
+        {
+            "location_type_id": 4,
+            "location_type_slug": "city"
+        },
+        {
+            "location_type_id": 1,
+            "location_type_slug": "country"
+        },
+        {
+            "location_type_id": 3,
+            "location_type_slug": "district"
+        },
+        {
+            "location_type_id": 2,
+            "location_type_slug": "region"
+        },
+        {
+            "location_type_id": 5,
+            "location_type_slug": "village"
+        }
+    ],
+    "types_of_locations_lang": [
+        {
+            "id": 1,
+            "location_type_name": "Ел",
+            "location_type_id": 1,
+            "lang_id": 1
+        },
+        {
+            "id": 2,
+            "location_type_name": "Страна",
+            "location_type_id": 1,
+            "lang_id": 2
+        },
+        {
+            "id": 3,
+            "location_type_name": "Облыс",
+            "location_type_id": 2,
+            "lang_id": 1
+        },
+        {
+            "id": 4,
+            "location_type_name": "Область",
+            "location_type_id": 2,
+            "lang_id": 2
+        },
+        {
+            "id": 5,
+            "location_type_name": "Аудан",
+            "location_type_id": 3,
+            "lang_id": 1
+        },
+        {
+            "id": 6,
+            "location_type_name": "Район",
+            "location_type_id": 3,
+            "lang_id": 2
+        },
+        {
+            "id": 7,
+            "location_type_name": "Қала",
+            "location_type_id": 4,
+            "lang_id": 1
+        },
+        {
+            "id": 8,
+            "location_type_name": "Город",
+            "location_type_id": 4,
+            "lang_id": 2
+        },
+        {
+            "id": 9,
+            "location_type_name": "Ауыл",
+            "location_type_id": 5,
+            "lang_id": 1
+        },
+        {
+            "id": 10,
+            "location_type_name": "Поселок",
+            "location_type_id": 5,
+            "lang_id": 2
+        }
+    ],
+    "types_of_organization_posts": [
+        {
+            "post_type_id": 1,
+            "post_type_slug": "director",
+            "show_status_id": 1
+        },
+        {
+            "post_type_id": 2,
+            "post_type_slug": "ceo",
+            "show_status_id": 1
+        },
+        {
+            "post_type_id": 3,
+            "post_type_slug": "сhairman",
+            "show_status_id": 1
+        },
+        {
+            "post_type_id": 4,
+            "post_type_slug": "head_of_peasant_farm",
+            "show_status_id": 1
+        }
+    ],
+    "types_of_organization_posts_lang": [
+        {
+            "id": 1,
+            "post_type_name": "Директор",
+            "post_type_id": 1,
+            "lang_id": 1
+        },
+        {
+            "id": 2,
+            "post_type_name": "Директор",
+            "post_type_id": 1,
+            "lang_id": 2
+        },
+        {
+            "id": 3,
+            "post_type_name": "Басшы",
+            "post_type_id": 2,
+            "lang_id": 1
+        },
+        {
+            "id": 4,
+            "post_type_name": "Руководитель",
+            "post_type_id": 2,
+            "lang_id": 2
+        },
+        {
+            "id": 5,
+            "post_type_name": "Төраға",
+            "post_type_id": 3,
+            "lang_id": 1
+        },
+        {
+            "id": 6,
+            "post_type_name": "Председатель",
+            "post_type_id": 3,
+            "lang_id": 2
+        },
+        {
+            "id": 7,
+            "post_type_name": "ШҚ басшысы",
+            "post_type_id": 4,
+            "lang_id": 1
+        },
+        {
+            "id": 8,
+            "post_type_name": "Глава КХ",
+            "post_type_id": 4,
+            "lang_id": 2
+        }
+    ],
+    "types_of_organizations": [],
+    "types_of_organizations_lang": [],
+    "types_of_status": [
+        {
+            "status_type_id": 1,
+            "status_type_slug": "is_active",
+            "color": "text-success"
+        },
+        {
+            "status_type_id": 2,
+            "status_type_slug": "is_banned",
+            "color": "text-warning"
+        },
+        {
+            "status_type_id": 3,
+            "status_type_slug": "is_inactive",
+            "color": "text-gray-500"
+        },
+        {
+            "status_type_id": 4,
+            "status_type_slug": "invite_in_email",
+            "color": "text-warning"
+        },
+        {
+            "status_type_id": 5,
+            "status_type_slug": "password_recovery",
+            "color": "text-warning"
+        },
+        {
+            "status_type_id": 6,
+            "status_type_slug": "in_processing",
+            "color": "text-warning"
+        },
+        {
+            "status_type_id": 7,
+            "status_type_slug": "processed",
+            "color": "text-success"
+        },
+        {
+            "status_type_id": 8,
+            "status_type_slug": "on_inspection",
+            "color": "text-warning"
+        },
+        {
+            "status_type_id": 9,
+            "status_type_slug": "on_correction",
+            "color": "text-warning"
+        },
+        {
+            "status_type_id": 10,
+            "status_type_slug": "completed",
+            "color": "text-success"
+        },
+        {
+            "status_type_id": 11,
+            "status_type_slug": "signatures_are_required",
+            "color": "text-corp"
+        },
+        {
+            "status_type_id": 12,
+            "status_type_slug": "signed_partially",
+            "color": "text-warning"
+        },
+        {
+            "status_type_id": 13,
+            "status_type_slug": "signed_by_all",
+            "color": "text-success"
+        }
+    ],
+    "types_of_status_lang": [
+        {
+            "id": 1,
+            "status_type_name": "Қолтаңбалар қажет",
+            "status_type_id": 11,
+            "lang_id": 1
+        },
+        {
+            "id": 2,
+            "status_type_name": "Требуются подписи",
+            "status_type_id": 11,
+            "lang_id": 2
+        },
+        {
+            "id": 3,
+            "status_type_name": "Ішінара қол қойылды",
+            "status_type_id": 12,
+            "lang_id": 1
+        },
+        {
+            "id": 4,
+            "status_type_name": "Подписано частично",
+            "status_type_id": 12,
+            "lang_id": 2
+        },
+        {
+            "id": 5,
+            "status_type_name": "Барлық қатысушылар қол қойды",
+            "status_type_id": 13,
+            "lang_id": 1
+        },
+        {
+            "id": 6,
+            "status_type_name": "Подписано всеми участниками",
+            "status_type_id": 13,
+            "lang_id": 2
+        },
+        {
+            "id": 7,
+            "status_type_name": "Белсенді",
+            "status_type_id": 1,
+            "lang_id": 1
+        },
+        {
+            "id": 8,
+            "status_type_name": "Активен",
+            "status_type_id": 1,
+            "lang_id": 2
+        },
+        {
+            "id": 9,
+            "status_type_name": "Бұғатталған",
+            "status_type_id": 2,
+            "lang_id": 1
+        },
+        {
+            "id": 10,
+            "status_type_name": "Заблокирован",
+            "status_type_id": 2,
+            "lang_id": 2
+        }
+    ],
+    "types_of_user_roles": [
+        {
+            "role_type_id": 1,
+            "role_type_slug": "super_admin",
+            "show_status_id": 1
+        },
+        {
+            "role_type_id": 2,
+            "role_type_slug": "admin",
+            "show_status_id": 1
+        },
+        {
+            "role_type_id": 3,
+            "role_type_slug": "mediator",
+            "show_status_id": 1
+        },
+        {
+            "role_type_id": 4,
+            "role_type_slug": "user",
+            "show_status_id": 1
+        }
+    ],
+    "types_of_user_roles_lang": [
+        {
+            "id": 1,
+            "user_role_type_name": "Бас әкімшілік",
+            "role_type_id": 1,
+            "lang_id": 1
+        },
+        {
+            "id": 2,
+            "user_role_type_name": "Супер администратор",
+            "role_type_id": 1,
+            "lang_id": 2
+        },
+        {
+            "id": 3,
+            "user_role_type_name": "Әкімшілік",
+            "role_type_id": 2,
+            "lang_id": 1
+        },
+        {
+            "id": 4,
+            "user_role_type_name": "Администратор",
+            "role_type_id": 2,
+            "lang_id": 2
+        },
+        {
+            "id": 5,
+            "user_role_type_name": "Медиатор",
+            "role_type_id": 3,
+            "lang_id": 1
+        },
+        {
+            "id": 6,
+            "user_role_type_name": "Медиатор",
+            "role_type_id": 3,
+            "lang_id": 2
+        },
+        {
+            "id": 7,
+            "user_role_type_name": "Қолданушы",
+            "role_type_id": 4,
+            "lang_id": 1
+        },
+        {
+            "id": 8,
+            "user_role_type_name": "Пользователь",
+            "role_type_id": 4,
+            "lang_id": 2
+        }
+    ]
+}
