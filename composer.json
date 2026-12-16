@@ -12,7 +12,7 @@
         "barryvdh/laravel-dompdf": "^2.2",
         "doctrine/dbal": "^3.10",
         "guzzlehttp/guzzle": "^7.0.1",
-        "laravel/framework": "^9.52",
+        "laravel/framework": "^10.50",
         "laravel/sanctum": "^3.3",
         "laravel/tinker": "^2.5",
         "simplesoftwareio/simple-qrcode": "^4.2"
@@ -20,9 +20,9 @@
     "require-dev": {
         "fakerphp/faker": "^1.9.1",
         "mockery/mockery": "^1.4.4",
-        "nunomaduro/collision": "^6.4",
-        "phpunit/phpunit": "^9.5.10",
-        "spatie/laravel-ignition": "^1.7"
+        "nunomaduro/collision": "^7.0",
+        "phpunit/phpunit": "^10.5",
+        "spatie/laravel-ignition": "^2.0"
     },
     "autoload": {
         "psr-4": {
