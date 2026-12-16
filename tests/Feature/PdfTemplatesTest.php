@@ -5,6 +5,8 @@ namespace Tests\Feature;
 use App\Support\DocumentFiles;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 use Tests\DatabaseTestCase;
 
 /**
@@ -13,8 +15,8 @@ use Tests\DatabaseTestCase;
  *
  * Около трёх минут; без них: phpunit --exclude-group pdf
  *
- * @group pdf
  */
+#[Group('pdf')]
 class PdfTemplatesTest extends DatabaseTestCase
 {
     public static function templates(): array
@@ -30,7 +32,7 @@ class PdfTemplatesTest extends DatabaseTestCase
         return $cases;
     }
 
-    /** @dataProvider templates */
+    #[DataProvider('templates')]
     public function test_template(string $name, string $lang)
     {
         $mediator = $this->createMediator();
@@ -59,6 +61,9 @@ class PdfTemplatesTest extends DatabaseTestCase
                 $this->assertStringStartsWith('%PDF', $pdf);
                 $this->assertStringContainsString('%%EOF', substr($pdf, -32));
                 $this->assertGreaterThan(0, preg_match_all('~/Type /Page\b~', $pdf));
+                // QR-коды: две стороны, медиатор и ссылка на документ. Если библиотека не смогла
+                // прочитать картинку, вместо неё рисуется рамка, и картинок в файле нет
+                $this->assertSame($version === 'signed' ? 4 : 0, substr_count($pdf, '/Subtype /Image'), "QR-коды: $name $lang $type $version");
                 $this->dump("$name-$lang-$type-$version.pdf", $pdf);
             }
         }

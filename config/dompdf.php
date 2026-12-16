@@ -91,6 +91,8 @@ return array(
          * @var array
          */
         'allowed_protocols' => [
+            // Без data:// dompdf 3 молча рисует вместо QR-кодов пустые рамки
+            "data://" => ["rules" => []],
             "file://" => ["rules" => []],
             "http://" => ["rules" => []],
             "https://" => ["rules" => []]
@@ -235,7 +237,7 @@ return array(
          *
          * @var bool
          */
-        "enable_php" => true,
+        "enable_php" => false, // код в шаблонах не нужен, а пункты пишут пользователи
 
         /**
          * Enable inline Javascript
@@ -245,7 +247,7 @@ return array(
          *
          * @var bool
          */
-        "enable_javascript" => true,
+        "enable_javascript" => false,
 
         /**
          * Enable remote file access

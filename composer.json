@@ -12,11 +12,11 @@
         "ext-curl": "*",
         "ext-gd": "*",
         "bacon/bacon-qr-code": "^3.1",
-        "barryvdh/laravel-dompdf": "^2.2",
+        "barryvdh/laravel-dompdf": "^3.1",
         "guzzlehttp/guzzle": "^7.0.1",
-        "laravel/framework": "^11.57",
+        "laravel/framework": "^12.77",
         "laravel/sanctum": "^4.0",
-        "laravel/tinker": "^2.5"
+        "laravel/tinker": "^2.10"
     },
     "require-dev": {
         "fakerphp/faker": "^1.9.1",
