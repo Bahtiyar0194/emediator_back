@@ -13,7 +13,6 @@ use App\Models\MediationContractTypicalPoint;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\View;
-use SimpleSoftwareIO\QrCode\Facades\QrCode;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Storage;
 use Carbon\Carbon;

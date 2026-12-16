@@ -22,7 +22,6 @@ use App\Models\MediationContract;
 use App\Models\MediationContractParty;
 use App\Services\SignatureBalance;
 
-use SimpleSoftwareIO\QrCode\Facades\QrCode;
 use Illuminate\Support\Facades\Http;
 use GuzzleHttp\Client;
 use Illuminate\Support\Facades\Response;

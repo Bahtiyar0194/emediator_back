@@ -7,7 +7,7 @@ use Illuminate\Http\Request;
 use Config;
 use Validator;
 use Illuminate\Support\Facades\Auth;
-use SimpleSoftwareIO\QrCode\Facades\QrCode;
+use App\Support\QrImage;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Cache;
 
@@ -110,7 +110,7 @@ class AuthController extends Controller
 
         $qrId = substr($response['signURL'], strlen($this->sigexQrBase()));
 
-        $response['qrCode'] = base64_encode(QrCode::format('png')->size(400)->generate('mobileSign:'.Config::get('constants.sigex_api').'/egovQr/egov/'.$qrId));
+        $response['qrCode'] = base64_encode(QrImage::png('mobileSign:'.Config::get('constants.sigex_api').'/egovQr/egov/'.$qrId, 400));
 
         // Подпись документа: ключ попытки — фронтенд передаёт его в send_qr и sign_qr
         if (!$isAuth) {

@@ -5,7 +5,7 @@ use App\Models\Location;
 use App\Models\Bank;
 use App\Models\Color;
 
-use SimpleSoftwareIO\QrCode\Facades\QrCode;
+use App\Support\QrImage;
 use Carbon\Carbon;
 
 function morph($n, $f1, $f2, $f5) {
@@ -279,13 +279,7 @@ if (!function_exists('monthsWord')) {
 
 if (!function_exists('generateQr')) {
     function generateQr($text, $size, $margin) {
-        return base64_encode(
-            QrCode::encoding('UTF-8')
-            ->format('png')
-            ->size($size)
-            ->margin($margin)
-            ->generate($text)
-        );
+        return base64_encode(QrImage::png($text, $size, $margin));
     }
 }
 
