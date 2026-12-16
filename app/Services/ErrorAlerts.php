@@ -77,7 +77,8 @@ class ErrorAlerts
     public function send(string $text): bool
     {
         try {
-            $response = Http::timeout(self::TIMEOUT_SECONDS)->post(
+            // Только IPv4: на сервере IPv6 до внешних сервисов не работает
+            $response = Http::timeout(self::TIMEOUT_SECONDS)->withOptions(['force_ip_resolve' => 'v4'])->post(
                 'https://api.telegram.org/bot' . config('monitoring.telegram_token') . '/sendMessage',
                 [
                     'chat_id' => config('monitoring.telegram_chat_id'),

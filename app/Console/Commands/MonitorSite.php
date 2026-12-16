@@ -83,9 +83,11 @@ class MonitorSite extends Command
         try {
             // /log — запись причины без отметки «всё хорошо»: тревогу поднимет пропуск отметок,
             // поэтому один случайный сбой проверки никого не будит
+            // Только IPv4: по IPv6 сервер до hc-ping.com не достаёт, а PHP сам на IPv4 не переходит
+            $http = Http::timeout(10)->withOptions(['force_ip_resolve' => 'v4']);
             $response = $problems
-                ? Http::timeout(10)->withBody(implode("\n", $problems), 'text/plain')->post($url . '/log')
-                : Http::timeout(10)->get($url);
+                ? $http->withBody(implode("\n", $problems), 'text/plain')->post($url . '/log')
+                : $http->get($url);
 
             if (!$response->successful()) {
                 $this->error('healthchecks.io ответил кодом ' . $response->status());
