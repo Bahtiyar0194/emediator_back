@@ -149,7 +149,11 @@ class MonitoringTest extends TestCase
 
         $method = new \ReflectionMethod(\App\Http\Controllers\AuthController::class, 'sigexUnavailable');
         $method->setAccessible(true);
-        $method->invoke($this->app->make(\App\Http\Controllers\AuthController::class), 'sign_qr', new ConnectionException('timeout'));
+
+        foreach (['send_qr', 'sign_qr'] as $waiting) {
+            $method->invoke($this->app->make(\App\Http\Controllers\AuthController::class), $waiting, new ConnectionException('timeout'));
+        }
+
         $this->app->make(ErrorAlerts::class)->flush();
         $this->assertCount(0, $this->messages());
 
