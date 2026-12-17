@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Language;
 use App\Models\User;
 use App\Services\ErrorAlerts;
+use App\Services\JoiningContracts;
 use App\Services\LocationService;
 use App\Services\MediatorApplications;
 use App\Support\Avatars;
@@ -30,7 +31,7 @@ class CabinetController extends Controller
         $this->applications = $applications;
     }
 
-    public function profile(Request $request, LocationService $locations)
+    public function profile(Request $request, LocationService $locations, JoiningContracts $contracts)
     {
         $user = auth()->user();
         $data = $user->data ? json_decode(Crypt::decryptString($user->data)) : null;
@@ -43,6 +44,8 @@ class CabinetController extends Controller
             ],
             'mediator' => $this->applications->mediator($user),
             'application' => $this->applications->latest($user->user_id),
+            'contract' => $contracts->forProfile($user),
+            'contract_enabled' => JoiningContracts::enabled(),
             'has_certificate' => (bool) $this->applications->currentCertificate($user->user_id),
             'languages' => MediatorApplications::LANGUAGES,
             'specializations' => MediatorApplications::SPECIALIZATIONS,

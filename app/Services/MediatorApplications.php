@@ -16,6 +16,7 @@ class MediatorApplications
 {
     const PENDING = 'pending';
     const RETURNED = 'returned';
+    const SIGNING = 'signing'; // одобрена, роль — после подписи договора присоединения
     const APPROVED = 'approved';
     const REJECTED = 'rejected';
 
@@ -91,6 +92,10 @@ class MediatorApplications
                     return 'mediator.application_pending';
                 }
 
+                if ($last && $last->status === self::SIGNING) {
+                    return 'mediator.application_signing';
+                }
+
                 $values = [
                     'status' => self::PENDING,
                     'data' => Crypt::encryptString(json_encode($data)),
@@ -134,7 +139,7 @@ class MediatorApplications
         $error = DB::transaction(function () use ($userId, &$file) {
             $row = DB::table('mediator_applications')
                 ->where('user_id', $userId)
-                ->whereIn('status', [self::PENDING, self::RETURNED])
+                ->whereIn('status', [self::PENDING, self::RETURNED, self::SIGNING])
                 ->lockForUpdate()
                 ->first();
 
@@ -237,6 +242,7 @@ class MediatorApplications
 
     /**
      * Одобрить: данные анкеты становятся данными медиатора, новому выдаётся роль.
+     * Если включён договор присоединения, новый медиатор сначала подписывает его (completeAfterContract).
      *
      * @return string|null ключ перевода ошибки или null
      */
@@ -249,61 +255,55 @@ class MediatorApplications
                 return 'mediator.application_processed';
             }
 
-            $data = json_decode(Crypt::decryptString($row->data), true);
             $user = User::findOrFail($row->user_id);
-            $wasMediator = $user->hasRole('mediator');
 
-            $mediator = $this->record($user->user_id) ?? new Mediator();
-            $mediator->user_id = $user->user_id;
+            if (JoiningContracts::enabled() && !$user->hasRole('mediator')) {
+                $this->close($id, self::SIGNING, $adminId);
 
-            foreach (self::MEDIATOR_FIELDS as $field) {
-                $value = $data[$field] ?? null;
-                $mediator->$field = is_array($value) ? json_encode($value) : $value;
+                return null;
             }
 
-            $mediator->cert_file = $row->cert_file;
-
-            // Действующему статус не меняем: заблокированный в реестре так и останется заблокированным
-            if (!$wasMediator) {
-                $mediator->status_type_id = self::STATUS_ACTIVE;
-            }
-
-            $mediator->save();
-            $this->updateContacts($user, $data);
-
-            if (!$wasMediator) {
-                DB::table('users_roles')->insert([
-                    'user_id' => $user->user_id,
-                    'role_type_id' => self::ROLE_MEDIATOR,
-                    'created_at' => now(),
-                    'updated_at' => now(),
-                ]);
-
-                if ((int) $user->current_role_id === self::ROLE_USER) {
-                    $user->current_role_id = self::ROLE_MEDIATOR;
-                }
-            }
-
-            $user->save();
-
-            // Стартовые подписи — один раз, администраторам не нужны
-            if (!$wasMediator && $this->balance->isPayer($user->fresh())) {
-                $this->balance->giveWelcome($user->user_id);
-            }
-
+            $this->activate($row, $user);
             $this->close($id, self::APPROVED, $adminId);
 
             return null;
         });
     }
 
-    // Вернуть на доработку или отклонить — с пояснением для медиатора
+    // Анкета одобренной заявки, которая ждёт подписи договора
+    public function awaitingContract(int $userId): ?array
+    {
+        $row = $this->latestRow($userId);
+
+        return $row && $row->status === self::SIGNING ? json_decode(Crypt::decryptString($row->data), true) : null;
+    }
+
+    // Договор подписан: новый медиатор получает роль. Внутри транзакции JoiningContracts::sign
+    public function completeAfterContract(int $userId): void
+    {
+        $row = DB::table('mediator_applications')->where('user_id', $userId)
+            ->where('status', self::SIGNING)->lockForUpdate()->first();
+
+        // Действующий медиатор подписал договор без заявки
+        if (!$row) {
+            return;
+        }
+
+        $this->activate($row, User::findOrFail($userId));
+
+        // Кто и когда одобрил, остаётся как было
+        DB::table('mediator_applications')->where('id', $row->id)
+            ->update(['status' => self::APPROVED, 'updated_at' => now()]);
+    }
+
+    // Вернуть на доработку или отклонить — с пояснением для медиатора.
+    // Одобренную, но ещё без договора — тоже: ошибку могли заметить позже
     public function decline(int $id, string $status, string $comment, int $adminId): ?string
     {
         return DB::transaction(function () use ($id, $status, $comment, $adminId) {
             $row = DB::table('mediator_applications')->where('id', $id)->lockForUpdate()->first();
 
-            if (!$row || $row->status !== self::PENDING) {
+            if (!$row || !in_array($row->status, [self::PENDING, self::SIGNING], true)) {
                 return 'mediator.application_processed';
             }
 
@@ -314,6 +314,51 @@ class MediatorApplications
     }
 
     /* ---------- Внутреннее ---------- */
+
+    // Перенести анкету в данные медиатора; новому — роль и стартовые подписи
+    private function activate($row, User $user): void
+    {
+        $data = json_decode(Crypt::decryptString($row->data), true);
+        $wasMediator = $user->hasRole('mediator');
+
+        $mediator = $this->record($user->user_id) ?? new Mediator();
+        $mediator->user_id = $user->user_id;
+
+        foreach (self::MEDIATOR_FIELDS as $field) {
+            $value = $data[$field] ?? null;
+            $mediator->$field = is_array($value) ? json_encode($value) : $value;
+        }
+
+        $mediator->cert_file = $row->cert_file;
+
+        // Действующему статус не меняем: заблокированный в реестре так и останется заблокированным
+        if (!$wasMediator) {
+            $mediator->status_type_id = self::STATUS_ACTIVE;
+        }
+
+        $mediator->save();
+        $this->updateContacts($user, $data);
+
+        if (!$wasMediator) {
+            DB::table('users_roles')->insert([
+                'user_id' => $user->user_id,
+                'role_type_id' => self::ROLE_MEDIATOR,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+
+            if ((int) $user->current_role_id === self::ROLE_USER) {
+                $user->current_role_id = self::ROLE_MEDIATOR;
+            }
+        }
+
+        $user->save();
+
+        // Стартовые подписи — один раз, администраторам не нужны
+        if (!$wasMediator && $this->balance->isPayer($user->fresh())) {
+            $this->balance->giveWelcome($user->user_id);
+        }
+    }
 
     private function close(int $id, string $status, int $adminId, ?string $comment = null): void
     {

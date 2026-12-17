@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Language;
+use App\Services\JoiningContracts;
 use App\Services\MediatorApplications;
 use Illuminate\Http\Request;
 use Validator;
@@ -19,21 +20,27 @@ class MediatorApplicationController extends Controller
         $this->applications = $applications;
     }
 
-    // ?status=pending|returned|approved|rejected, ?search=ФИО
-    public function index(Request $request)
+    // ?status=pending|returned|signing|approved|rejected, ?search=ФИО
+    public function index(Request $request, JoiningContracts $contracts)
     {
         $status = in_array($request->status, [
-            MediatorApplications::PENDING, MediatorApplications::RETURNED,
+            MediatorApplications::PENDING, MediatorApplications::RETURNED, MediatorApplications::SIGNING,
             MediatorApplications::APPROVED, MediatorApplications::REJECTED,
         ], true) ? $request->status : null;
 
         $langId = Language::where('lang_tag', $this->setLang($request))->value('lang_id');
 
-        return response()->json(
-            $this->applications->listForAdmin($status, mb_substr((string) $request->search, 0, 100), (int) $langId)
-                + ['pending' => $this->applications->pendingCount()],
-            200
-        );
+        $list = $this->applications->listForAdmin($status, mb_substr((string) $request->search, 0, 100), (int) $langId);
+        $signed = $contracts->latestSigned(array_column(array_column($list['applications'], 'user'), 'user_id'));
+
+        foreach ($list['applications'] as &$application) {
+            $application['contract'] = $contracts->format($signed->get($application['user']['user_id']));
+        }
+
+        return response()->json($list + [
+            'pending' => $this->applications->pendingCount(),
+            'contract_enabled' => JoiningContracts::enabled(),
+        ], 200);
     }
 
     public function pendingCount()
