@@ -38,10 +38,15 @@ class ErrorAlerts
                 return;
             }
 
-            $type = $this->describeType($e);
-            $place = $this->describePlace($e);
+            $details = [$this->describeType($e) . ', ' . $this->describePlace($e)];
 
-            $this->alert($title, [$type . ', ' . $place], $e instanceof FatalError);
+            // Неудача задачи планировщика возникает внутри фреймворка: без имени команды
+            // непонятно, какая из них не сработала. Параметры команды не отправляем
+            if (preg_match('~^Scheduled command \[.*?artisan[\'"]?\s+([\w:-]+)~', $e->getMessage(), $match)) {
+                $details[] = 'Задача: ' . $match[1];
+            }
+
+            $this->alert($title, $details, $e instanceof FatalError);
         } catch (Throwable $ignored) {
             // Уведомление не должно мешать обработке исходной ошибки
         }

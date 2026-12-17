@@ -37,7 +37,7 @@ class MonitoringTest extends TestCase
         $flag->setValue($this->app, false);
 
         Route::get('/boom/{iin}', function () {
-            throw new QueryException('select * from users where iin = ?', [self::IIN], new \PDOException('Column ' . self::IIN));
+            throw new QueryException('mysql', 'select * from users where iin = ?', [self::IIN], new \PDOException('Column ' . self::IIN));
         });
     }
 
@@ -60,8 +60,25 @@ class MonitoringTest extends TestCase
         $messages = $this->messages();
         $this->assertCount(1, $messages);
         $this->assertStringNotContainsString(self::IIN, $messages[0]);
-        $this->assertStringContainsString('QueryException', $messages[0]);
+        $this->assertStringContainsString('QueryException, ', $messages[0]);
         $this->assertStringContainsString('GET /boom/{iin}', $messages[0]);
+    }
+
+    public function test_failed_scheduled_task_is_named_without_arguments()
+    {
+        Http::fake();
+        $alerts = $this->app->make(ErrorAlerts::class);
+
+        foreach (["'/usr/bin/php8.2' 'artisan' notifications:mediator-reminders --user=secret", '"C:\\php\\php.exe" "artisan" sanctum:prune-expired'] as $command) {
+            $alerts->exception(new \Exception("Scheduled command [$command] failed with exit code [1]."));
+        }
+
+        $alerts->flush();
+        $messages = $this->messages();
+        $this->assertCount(2, $messages);
+        $this->assertStringContainsString("Задача: notifications:mediator-reminders\n", $messages[0]);
+        $this->assertStringNotContainsString('secret', $messages[0]);
+        $this->assertStringContainsString('Задача: sanctum:prune-expired', $messages[1]);
     }
 
     public function test_message_is_sent_after_the_response()
@@ -180,6 +197,21 @@ class MonitoringTest extends TestCase
         });
     }
 
+    public function test_site_check_tells_why_there_is_no_answer()
+    {
+        Http::fake([
+            'site.test*' => function () {
+                throw new ConnectionException('cURL error 28: Resolving timed out after 15000 milliseconds (see https://curl.haxx.se/libcurl/c/libcurl-errors.html) for https://site.test');
+            },
+            'api.test/*' => Http::response('{"status":"ok"}'),
+            'hc-ping.com/*' => Http::response('OK'),
+        ]);
+
+        $this->artisan('monitor:site')
+            ->expectsOutput('Сайт: нет ответа (https://site.test) — cURL error 28: Resolving timed out after 15000 milliseconds')
+            ->assertExitCode(0);
+    }
+
     public function test_site_check_reports_the_reason_instead_of_a_ping()
     {
         config(['monitoring.min_free_gb' => 1000000]);
@@ -189,7 +221,8 @@ class MonitoringTest extends TestCase
             'hc-ping.com/*' => Http::response('OK'),
         ]);
 
-        $this->artisan('monitor:site')->assertExitCode(1);
+        // Код 0: иначе планировщик сообщал бы в Telegram о каждом случайном сбое
+        $this->artisan('monitor:site')->assertExitCode(0);
 
         Http::assertNotSent(function ($request) {
             return $request->url() === 'https://hc-ping.com/uuid';

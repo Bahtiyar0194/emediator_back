@@ -37,7 +37,9 @@ class MonitorSite extends Command
 
         $this->ping($problems);
 
-        return $problems ? 1 : 0;
+        // Всегда 0: проверка выполнена, о её итоге сообщает healthchecks.io. На ненулевой код
+        // планировщик отвечает исключением, и каждый случайный сбой уходил бы в Telegram
+        return 0;
     }
 
     private function checkUrl(string $name, string $url, string $expected): ?string
@@ -45,7 +47,10 @@ class MonitorSite extends Command
         try {
             $response = Http::timeout(15)->get($url);
         } catch (\Throwable $e) {
-            return "$name: нет ответа ($url)";
+            // Причина от cURL отличает сбой DNS («Resolving timed out») от сети и самого сайта
+            $reason = preg_match('/cURL error \d+: [^(]+/', $e->getMessage(), $match) ? trim($match[0]) : class_basename($e);
+
+            return "$name: нет ответа ($url) — $reason";
         }
 
         if (!$response->successful()) {
