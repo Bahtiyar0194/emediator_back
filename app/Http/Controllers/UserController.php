@@ -17,6 +17,10 @@ use App\Services\LocationService;
 
 class UserController extends Controller
 {
+    // Статус записи медиатора: действующий / снятый (не предлагается для новых соглашений)
+    const STATUS_ACTIVE = 1;
+    const STATUS_DISABLED = 2;
+
     public function __construct(LocationService $locationService){
         $this->locationService = $locationService;
     }
@@ -383,6 +387,8 @@ class UserController extends Controller
         $user->data = Crypt::encryptString(json_encode($request['data']));
         $user->save();
 
+        $wasMediator = $user->hasRole('mediator');
+
         UserRole::where('user_id', $user->user_id)
         ->delete();
 
@@ -401,7 +407,9 @@ class UserController extends Controller
         }
 
         // Запись медиатора обновляем, а не пересоздаём: иначе при каждом сохранении
-        // карточки сбрасывались статус в реестре и дата появления медиатора
+        // карточки сбрасывались статус в реестре и дата появления медиатора.
+        // У снятого медиатора запись отключаем, а не удаляем: она нужна его незавершённым
+        // документам и отчётам, а в списке выбора отключённых нет
         $mediators = Mediator::where('user_id', $user->user_id)->orderBy('id')->get();
 
         if($request->mediator_is_selected === true){
@@ -411,10 +419,19 @@ class UserController extends Controller
             $mediator->association_name_full = $request['mediator']['association_name_full'];
             $mediator->cert_num = $request['mediator']['cert_num'];
             $mediator->cert_date = $request['mediator']['cert_date'];
+
+            // Роль вернули — снова доступен для выбора. У действующего медиатора статус не трогаем
+            if (!$wasMediator) {
+                $mediator->status_type_id = self::STATUS_ACTIVE;
+            }
+
+            $mediator->save();
+        } elseif ($mediator = $mediators->shift()) {
+            $mediator->status_type_id = self::STATUS_DISABLED;
             $mediator->save();
         }
 
-        // Лишние копии (остались от пересоздания) и запись снятого медиатора
+        // Лишние копии (остались от пересоздания)
         if ($mediators->isNotEmpty()) {
             Mediator::whereIn('id', $mediators->pluck('id'))->delete();
         }

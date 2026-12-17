@@ -644,6 +644,7 @@ class AgreementController extends Controller
 
             if($party->is_mediator === 1){
                 $agreement->mediator_id = $party->user_id;
+                unset($party->snapshot_mediator); // служебное поле снимка, странице не нужно
             }
         }
 
@@ -1111,6 +1112,9 @@ class AgreementController extends Controller
             $new_party->user_id = $data['mediator_id'];
             $new_party->agreement_id = $agreement_id;
             $new_party->is_mediator = 1;
+            // Объединение и сертификат — на момент сохранения: PDF пересобирается после каждой
+            // подписи и не должен меняться, если медиатор за это время сменил сертификат
+            $new_party->party_snapshot = $this->agreementService->make_contract_party_snapshot($data['mediator_id'], true);
             $new_party->save();
 
             $this->agreementService->create_agreement_file($uuid, $language->lang_id, false);

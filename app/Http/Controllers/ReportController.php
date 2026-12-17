@@ -125,6 +125,10 @@ class ReportController extends Controller
                     'last_signed_at' => $dates->last(),
                 ];
             })
+            // Отключённый медиатор — только если у него есть соглашения
+            ->filter(function ($row) {
+                return $row['in_registry'] || $row['signed_total'] > 0 || $row['created_in_month'] > 0;
+            })
             ->sort(function ($a, $b) {
                 return [$b['signed_in_month'], $b['signed_total'], $a['last_name']]
                     <=> [$a['signed_in_month'], $a['signed_total'], $b['last_name']];

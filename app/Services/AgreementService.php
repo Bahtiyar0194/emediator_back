@@ -150,10 +150,7 @@ class AgreementService
             }
 
             if($party->is_mediator === 1){
-                $mediator = Mediator::where('user_id', $party->user_id)
-                ->first();
-
-                $party->mediator = $mediator;
+                $party->mediator = $this->contract_party_mediator($party);
             }
         }
 
@@ -439,7 +436,7 @@ class AgreementService
     }
 
     /**
-     * Снимок данных стороны договора на текущий момент (зашифрованный JSON).
+     * Снимок данных стороны договора (и медиатора соглашения) на текущий момент (зашифрованный JSON).
      * data хранится в том же зашифрованном виде, что и users.data,
      * поэтому код, читающий стороны, после apply_contract_party_snapshot() не меняется.
      */
@@ -520,7 +517,7 @@ class AgreementService
     }
 
     /**
-     * Сведения о медиаторе стороны договора: из снимка, если он есть, иначе — текущие.
+     * Сведения о медиаторе стороны договора или соглашения: из снимка, если он есть, иначе — текущие.
      */
     public function contract_party_mediator($party)
     {
