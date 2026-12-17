@@ -18,10 +18,39 @@ class AdminTest extends DatabaseTestCase
         $this->postJson('/api/v1/billing/add', ['user_id' => $mediator->user_id, 'type' => 'grant', 'amount' => 100])->assertStatus(403);
     }
 
+    public function test_reports_orders_and_applications_are_only_for_the_super_admin()
+    {
+        $mediator = $this->createMediator();
+        $closed = [
+            ['get', 'reports/mediators'], ['get', 'billing/orders'], ['get', 'billing/orders/pending-count'],
+            ['post', 'billing/orders/1/approve'], ['post', 'billing/orders/1/cancel'],
+            ['get', 'billing/packages'], ['post', 'billing/packages'], ['post', 'billing/packages/1'], ['post', 'billing/packages/1/delete'],
+            ['get', 'mediator_applications'], ['get', 'mediator_applications/pending-count'],
+            ['get', 'mediator_applications/1/certificate'], ['post', 'mediator_applications/1/approve'], ['post', 'mediator_applications/1/decline'],
+        ];
+
+        // Обычный администратор: страницы закрыты, работа с пользователями осталась
+        $this->createUser(self::ADMIN, [2, 4]);
+        $this->loginAs(self::ADMIN);
+
+        foreach ($closed as [$method, $path]) {
+            $this->json($method, "/api/v1/$path")->assertStatus(403);
+        }
+
+        $this->getJson("/api/v1/billing/user/$mediator->user_id")->assertOk();
+        $this->postJson('/api/v1/users/get', ['lang' => 'ru'])->assertOk();
+
+        DB::table('users_roles')->insert(['user_id' => $this->userId(self::ADMIN), 'role_type_id' => 1]);
+
+        foreach (['reports/mediators', 'billing/orders', 'billing/packages', 'mediator_applications'] as $path) {
+            $this->getJson("/api/v1/$path")->assertOk();
+        }
+    }
+
     public function test_package_order_is_approved_once()
     {
         $mediator = $this->createMediator();
-        $this->createUser(self::ADMIN, [2, 4]);
+        $this->createUser(self::ADMIN, [1, 4]);
         $package = DB::table('signature_packages')->orderBy('id')->first();
 
         $this->loginAs(self::MEDIATOR)->postJson('/api/v1/billing/order', ['package_id' => $package->id, 'lang' => 'ru'])->assertOk();
@@ -49,7 +78,7 @@ class AdminTest extends DatabaseTestCase
     public function test_report_includes_the_signed_agreement()
     {
         $mediator = $this->createMediator();
-        $this->createUser(self::ADMIN, [2, 4]);
+        $this->createUser(self::ADMIN, [1, 4]);
 
         $uuid = $this->loginAs(self::USER)
             ->postJson('/api/v1/agreement/save', $this->form($mediator->user_id))->assertOk()->json('uuid');

@@ -38,7 +38,7 @@ class MediatorDataTest extends DatabaseTestCase
     private function saveCard(bool $isMediator, string $certNum = '777'): void
     {
         if (!$this->userId(self::ADMIN)) {
-            $this->createUser(self::ADMIN, [2, 4]);
+            $this->createUser(self::ADMIN, [1, 4]);
         }
 
         $this->loginAs(self::ADMIN)->postJson('/api/v1/users/update', [

@@ -114,6 +114,10 @@ Route::group([
         Route::group(['middleware' => ['admin']], function () {
             Route::get('/user/{user_id}', [BillingController::class, 'user']);
             Route::post('/add', [BillingController::class, 'add']);
+        });
+
+        // Страница «Заказы подписей» с тарифами — только главный администратор
+        Route::group(['middleware' => ['super_admin']], function () {
             Route::get('/orders', [BillingController::class, 'orders']);
             Route::get('/orders/pending-count', [BillingController::class, 'pendingCount']);
             Route::post('/orders/{order_id}/approve', [BillingController::class, 'approve']);
@@ -138,10 +142,10 @@ Route::group([
         Route::post('/avatar/delete', [CabinetController::class, 'deleteAvatar']);
     });
 
-    // Проверка заявок медиаторов — только администратор
+    // Проверка заявок медиаторов — только главный администратор
     Route::group([
         'prefix' => 'mediator_applications',
-        'middleware' => ['auth:sanctum', 'admin'],
+        'middleware' => ['auth:sanctum', 'super_admin'],
     ], function ($router) {
         Route::get('/', [MediatorApplicationController::class, 'index']);
         Route::get('/pending-count', [MediatorApplicationController::class, 'pendingCount']);
@@ -150,10 +154,10 @@ Route::group([
         Route::post('/{id}/decline', [MediatorApplicationController::class, 'decline']);
     });
 
-    // Отчёты — только администратор
+    // Отчёты — только главный администратор
     Route::group([
         'prefix' => 'reports',
-        'middleware' => ['auth:sanctum', 'admin'],
+        'middleware' => ['auth:sanctum', 'super_admin'],
     ], function ($router) {
         Route::get('/mediators', [ReportController::class, 'mediators']);
     });

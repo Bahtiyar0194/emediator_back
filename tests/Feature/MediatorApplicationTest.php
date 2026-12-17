@@ -50,7 +50,7 @@ class MediatorApplicationTest extends DatabaseTestCase
     private function admin(): self
     {
         if (!$this->userId(self::ADMIN)) {
-            $this->createUser(self::ADMIN, [2, 4]);
+            $this->createUser(self::ADMIN, [1, 4]);
         }
 
         return $this->loginAs(self::ADMIN);
