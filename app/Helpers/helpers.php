@@ -290,7 +290,8 @@ if (!function_exists('signedDocumentLink')) {
 }
 
 if(!function_exists('generateSignedQr')) {
-    function generateSignedQr($sign, $uuid){
+    // $uuid = null — без ссылки на публичную страницу проверки документа
+    function generateSignedQr($sign, $uuid = null){
         $subject = explode(",", $sign->subject);
 
         $signer = [];
@@ -330,7 +331,9 @@ if(!function_exists('generateSignedQr')) {
             $qr_text[] = 'Серийный № ЭЦП: ' . $sign->serialNumber;
         }
 
-        $qr_text[] = 'Подробнее '.signedDocumentLink($uuid);
+        if ($uuid) {
+            $qr_text[] = 'Подробнее '.signedDocumentLink($uuid);
+        }
 
         $qr_text = implode("\n", $qr_text);
 

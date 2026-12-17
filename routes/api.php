@@ -12,6 +12,7 @@ use App\Http\Controllers\AgreementController;
 use App\Http\Controllers\BillingController;
 use App\Http\Controllers\HealthController;
 use App\Http\Controllers\CabinetController;
+use App\Http\Controllers\JoiningContractController;
 use App\Http\Controllers\MediatorApplicationController;
 /*
 |--------------------------------------------------------------------------
@@ -136,6 +137,17 @@ Route::group([
         Route::get('/certificate', [CabinetController::class, 'certificate']);
         Route::post('/avatar', [CabinetController::class, 'uploadAvatar'])->middleware('throttle:10,1');
         Route::post('/avatar/delete', [CabinetController::class, 'deleteAvatar']);
+    });
+
+    // Договор присоединения медиатора: подписывает он сам, смотрит ещё и администратор
+    Route::group([
+        'prefix' => 'joining_contract',
+        'middleware' => ['auth:sanctum'],
+    ], function ($router) {
+        Route::post('/', [JoiningContractController::class, 'prepare'])->middleware('throttle:10,1');
+        Route::get('/{uuid}/file', [JoiningContractController::class, 'file']);
+        Route::get('/{uuid}/cms', [JoiningContractController::class, 'cms'])->middleware('throttle:10,1');
+        Route::post('/{uuid}/sign', [JoiningContractController::class, 'sign'])->middleware('throttle:10,1');
     });
 
     // Проверка заявок медиаторов — только администратор

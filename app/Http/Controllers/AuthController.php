@@ -26,6 +26,7 @@ use App\Models\AgreementParty;
 use App\Models\MediationContractParty;
 use App\Services\AgreementService;
 use App\Services\ErrorAlerts;
+use App\Services\JoiningContracts;
 
 class AuthController extends Controller
 {
@@ -85,7 +86,7 @@ class AuthController extends Controller
             $sigex = Http::acceptJson()->timeout(20)->post(Config::get('constants.sigex_api').'/egovQr', [
                 'description' => 'Authentication Emediator.kz',
                 'whenDone' => [
-                    'backUrl' => $isAuth ? config('app.frontend_url') . '/auth?t='.$cryptedData : config('app.frontend_url') . '/dashboard?d='.$cryptedData
+                    'backUrl' => config('app.frontend_url') . ($isAuth ? '/auth?t=' : $this->signReturnPage($validated['data'])) . $cryptedData
                 ]
             ]);
         } catch (\Throwable $e) {
@@ -283,21 +284,16 @@ class AuthController extends Controller
      */
     private function completeDocumentSign($uuid, $signature, $lang, $returnKey)
     {
-        $agreement = Agreement::where('uuid', $uuid)->first();
-        $mode = 'agreement';
+        [$documentUuid, $mode] = $this->signedDocument($uuid);
 
-        if (!$agreement) {
-            $contract = MediationContract::where('uuid', $uuid)->first();
-            $agreement = $contract ? Agreement::find($contract->agreement_id) : null;
-            $mode = 'contract';
-        }
-
-        if (!$agreement) {
+        if (!$documentUuid) {
             return response()->json(['code' => 4564, 'message' => 'Document not found'], 404);
         }
 
         // Пользователь здесь не вошёл (запрос от страницы ожидания QR) — подпись проверяет SIGEX по ИИН сторон
-        $response = app(AgreementController::class)->signDocument($agreement->uuid, $mode, $signature, $lang);
+        $response = $mode === 'joining'
+            ? app(JoiningContractController::class)->saveSignature($documentUuid, $signature)
+            : app(AgreementController::class)->signDocument($documentUuid, $mode, $signature, $lang);
         $result = $response->getData(true);
         $signed = $response->getStatusCode() === 200;
 
@@ -320,9 +316,33 @@ class AuthController extends Controller
         return response()->json([
             'status' => 'success',
             'signed' => true,
-            'uuid' => $agreement->uuid,
+            'uuid' => $documentUuid,
             'mode' => $mode,
         ], 200);
+    }
+
+    /**
+     * Документ по uuid из QR-подписи.
+     *
+     * @return array [uuid соглашения или договора присоединения, agreement|contract|joining]; uuid null — не найден
+     */
+    private function signedDocument($uuid): array
+    {
+        if (Agreement::where('uuid', $uuid)->exists()) {
+            return [$uuid, 'agreement'];
+        }
+
+        if ($contract = MediationContract::where('uuid', $uuid)->first()) {
+            return [optional(Agreement::find($contract->agreement_id))->uuid, 'contract'];
+        }
+
+        return [optional(app(JoiningContracts::class)->find($uuid))->uuid, 'joining'];
+    }
+
+    // Куда приложение eGov вернёт после подписи: договор присоединения подписывают в профиле
+    private function signReturnPage($uuid): string
+    {
+        return $this->signedDocument($uuid)[1] === 'joining' ? '/dashboard/profile?d=' : '/dashboard?d=';
     }
 
     /**
@@ -348,23 +368,16 @@ class AuthController extends Controller
             return response()->json(['code' => 4800, 'message' => 'Token has expired'], 400);
         }
 
-        $agreement = Agreement::where('uuid', $attempt->document_uuid)->first();
-        $mode = 'agreement';
+        [$documentUuid, $mode] = $this->signedDocument($attempt->document_uuid);
 
-        if (!$agreement) {
-            $contract = MediationContract::where('uuid', $attempt->document_uuid)->first();
-            $agreement = $contract ? Agreement::find($contract->agreement_id) : null;
-            $mode = 'contract';
-        }
-
-        if (!$agreement) {
+        if (!$documentUuid) {
             return response()->json(['code' => 4564, 'message' => 'Document not found'], 404);
         }
 
         $result = $attempt->token ? json_decode(Crypt::decryptString($attempt->token), true) : null;
 
         return response()->json([
-            'uuid' => $agreement->uuid,
+            'uuid' => $documentUuid,
             'mode' => $mode,
             'status' => $result['status'] ?? 'pending',
             'message' => $result['message'] ?? null,
@@ -690,6 +703,12 @@ class AuthController extends Controller
             return AgreementParty::where('agreement_id', $agreement->agreement_id)->where($ownParty)->exists();
         }
 
+        $contracts = app(JoiningContracts::class);
+
+        if ($joining = $contracts->find($uuid)) {
+            return $contracts->isSigner($user, $joining);
+        }
+
         $contract = MediationContract::where('uuid', $uuid)->first();
 
         return $contract
@@ -709,7 +728,7 @@ class AuthController extends Controller
         }
 
         $uuid = $attempt->document_uuid;
-        $type = Agreement::where('uuid', $uuid)->exists() ? 'agreement' : 'contract';
+        $type = $this->signedDocument($uuid)[1];
         $bytes = DocumentFiles::get($type, 'original', $uuid);
 
         return $bytes === null ? null : base64_encode($bytes);

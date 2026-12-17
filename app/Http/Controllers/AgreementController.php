@@ -21,6 +21,7 @@ use App\Models\CustomMediationContractTemplate;
 use App\Models\MediationContract;
 use App\Models\MediationContractParty;
 use App\Services\SignatureBalance;
+use App\Services\SigexDocuments;
 
 use Illuminate\Support\Facades\Http;
 use GuzzleHttp\Client;
@@ -52,7 +53,10 @@ class AgreementController extends Controller
     // Предел числа сторон соглашения (фронтенд показывает тот же)
     const MAX_PARTIES = 10;
 
-    public function __construct(Request $request, LocationService $locationService, AgreementService $agreementService){
+    private $sigex;
+
+    public function __construct(Request $request, LocationService $locationService, AgreementService $agreementService, SigexDocuments $sigex){
+        $this->sigex = $sigex;
         $this->locationService = $locationService;
         $this->agreementService = $agreementService;
     }
@@ -1731,8 +1735,6 @@ class AgreementController extends Controller
         DB::beginTransaction();
 
         try {
-            $apiUrl = Config::get('constants.sigex_api');
-
             // Подписи одного соглашения — по очереди: две одновременные первые подписи
             // иначе создали бы в SIGEX два документа, и один перезаписал бы другой
             $agreement = Agreement::where('uuid', $uuid)->lockForUpdate()->firstOrFail();
@@ -1748,27 +1750,14 @@ class AgreementController extends Controller
                 } else {
                     $iin = $p->iin;
                 }
-                return 'IIN' . $iin; // Сначала собираем просто плоский список строк
+                return $iin;
             })
-            ->unique() // 🌟 УДАЛЯЕМ ДУБЛИКАТЫ ИИН (если один поверенный за двоих)
-            ->map(function ($iin) {
-                return [
-                    'iin' => $iin
-                ];
-            })
+            ->unique() // один поверенный может подписывать за двоих
             ->values()
             ->toArray();
 
             if (!$document->sigex_document_id) {
                 // 📌 Создание документа
-                $responseData = $this->sigexRequest('POST', $apiUrl, [
-                    'title' => $document->uuid . '.pdf',
-                    'signType' => 'cms',
-                    'signature' => $signature,
-                    'settings' => $this->buildSettings($ids, count($ids)),
-                ]);
-
-                $documentId = $responseData['documentId'];
                 $fileBytes = DocumentFiles::get($type, 'original', $document->uuid);
 
                 if ($fileBytes === null) {
@@ -1776,22 +1765,17 @@ class AgreementController extends Controller
                     return response()->json(['status' => 'error', 'message' => 'File not found'], 404);
                 }
 
-                $this->sigexUpload($apiUrl, $documentId, $fileBytes);
-
-                $document->sigex_document_id = $documentId;
+                $document->sigex_document_id = $this->sigex->create($document->uuid . '.pdf', $signature, $ids, $fileBytes);
                 $document->save();
             } else {
                 // 📌 Подпись существующего документа
-                $this->sigexRequest('POST', $apiUrl . '/' . $document->sigex_document_id, [
-                    'signType' => 'cms',
-                    'signature' => $signature,
-                ]);
+                $this->sigex->addSignature($document->sigex_document_id, $signature);
             }
 
             // 📌 Получение актуальных подписей из Sigex
-            $responseData = $this->sigexRequest('GET', $apiUrl . '/' . $document->sigex_document_id);
+            $signatures = $this->sigex->signatures($document->sigex_document_id);
 
-            $this->updateSignatures($parties, $responseData['signatures'], $model, $document);
+            $this->updateSignatures($parties, $signatures, $model, $document);
 
             // 📌 Регенерация файла (чтобы наложить штампы подписей на PDF)
             $this->generateDocument($type, $agreement, $language);
@@ -1856,8 +1840,6 @@ class AgreementController extends Controller
 
         $contract = MediationContract::where('agreement_id', $agreement->agreement_id)->first();
 
-        $api_url = Config::get('constants.sigex_api');
-
         [$document, $parties, $model, $type] = $this->resolveContext($request->type, $agreement, $contract);
 
         if($document->sigex_document_id){
@@ -1867,24 +1849,11 @@ class AgreementController extends Controller
                 return response()->json(['status' => 'error', 'message' => 'File not found'], 404);
             }
 
-            $response = Http::withHeaders([
-                'Content-Type' => 'application/octet-stream',
-                'Content-Length' => strlen($fileBytes),
-            ])->withBody(
-                $fileBytes,
-                'application/octet-stream'
-            )->post($api_url.'/'.$document->sigex_document_id.'/buildEzSigner');
-
-            $responseData = $response->json();
-
-            if (!$response->successful() || isset($responseData['message'])) {
-                return response()->json([
-                    'status' => 'error',
-                    'message' => $responseData['message'] ?? 'Unknown error'
-                ], 400);
+            try {
+                $cmsBinary = $this->sigex->cms($document->sigex_document_id, $fileBytes);
+            } catch (SigexException $e) {
+                return response()->json(['status' => 'error', 'message' => $e->getMessage()], 400);
             }
-
-            $cmsBinary = base64_decode($responseData['signature']);
 
             return response($cmsBinary, 200, [
                 'Content-Type' => 'application/pkcs7-mime'
@@ -2014,76 +1983,6 @@ class AgreementController extends Controller
         }
 
         throw new \Exception('Invalid mode');
-    }
-
-    private function buildSettings($ids, $limit)
-    {
-        return [
-            'private' => false,
-            'signaturesLimit' => $limit,
-            'switchToPrivateAfterLimitReached' => false,
-            'unique' => ['iin'],
-            'signersRequirements' => $ids,
-            'strictSignersRequirements' => true,
-            'publicDuringPreregistration' => false,
-            'publicWhileLessThanSignatures' => 0,
-            'documentAccess' => [],
-            'forceArchive' => false,
-            'tempStorageAfterRegistration' => 0,
-        ];
-    }
-
-    private function sigexRequest($method, $url, $data = [])
-    {
-        $response = Http::withHeaders([
-            'Content-Type' => 'application/json',
-        ])->$method($url, $data);
-
-        $json = $response->json();
-
-        // Проверяем на ошибку
-        if (!$response->successful() || isset($json['message'])) {
-            
-            // 📝 Записываем подробности в лог
-            // В лог — без самих подписей и данных документа: только что именно отправляли
-            Log::error('Sigex Request Failed', [
-                'url'     => $url,
-                'method'  => $method,
-                'status'  => $response->status(), // HTTP код ответа (400, 404, 500 и т.д.)
-                'fields'  => array_keys($data),
-                'response'=> $json                 // Что ответил Sigex (там будет точная причина)
-            ]);
-
-            // 4xx — ошибка подписанта (не тот ключ, истёк сертификат), об этом не сообщаем
-            if ($response->serverError()) {
-                app(ErrorAlerts::class)->failure('SIGEX не работает', ['Подписание, код ' . $response->status()]);
-            }
-
-            throw new SigexException($json['message'] ?? 'Sigex error');
-        }
-
-        return $json;
-    }
-
-    private function sigexUpload($apiUrl, $documentId, $fileBytes)
-    {
-        $response = Http::withHeaders([
-            'Content-Type' => 'application/octet-stream',
-            'Content-Length' => strlen($fileBytes),
-        ])->withBody(
-            $fileBytes,
-            'application/octet-stream'
-        )->post("$apiUrl/$documentId/data");
-
-        $json = $response->json();
-
-        if ($response->serverError()) {
-            app(ErrorAlerts::class)->failure('SIGEX не работает', ['Отправка документа, код ' . $response->status()]);
-        }
-
-        if (!$response->successful() || isset($json['message'])) {
-            throw new SigexException($json['message'] ?? 'Upload error');
-        }
     }
 
     private function updateSignatures($parties, $signatures, $model, $document)

@@ -12,7 +12,7 @@ use InvalidArgumentException;
  * Хранятся вне storage/app/public: веб-сервер их не отдаёт ни при каком storage:link,
  * получить файл можно только через API с проверкой доступа.
  *
- *   storage/app/private/documents/{agreement|contract}/{original|signed}/{uuid}.pdf.enc
+ *   storage/app/private/documents/{agreement|contract|joining}/{original|signed}/{uuid}.pdf.enc
  *
  * original — ровно те байты, которые подписаны в SIGEX: их нельзя пересобирать.
  * signed   — копия со штампами подписей и QR, пересобирается после каждой подписи.
@@ -23,6 +23,8 @@ use InvalidArgumentException;
 class DocumentFiles
 {
     const DOCUMENTS = ['agreement', 'contract'];
+    // Договор присоединения медиатора: старых открытых файлов у него не было
+    const JOINING = 'joining';
     const VERSIONS = ['original', 'signed'];
 
     public static function path(string $document, string $version, string $uuid): string
@@ -33,9 +35,13 @@ class DocumentFiles
     }
 
     /** Прежнее место: открытый PDF в публичной папке */
-    public static function legacyPath(string $document, string $version, string $uuid): string
+    public static function legacyPath(string $document, string $version, string $uuid): ?string
     {
         self::validate($document, $version, $uuid);
+
+        if ($document === self::JOINING) {
+            return null;
+        }
 
         $base = $document === 'agreement' ? 'app/public/agreements' : 'app/public/agreements/contracts';
 
@@ -63,7 +69,7 @@ class DocumentFiles
 
         $legacy = self::legacyPath($document, $version, $uuid);
 
-        if (File::exists($legacy)) {
+        if ($legacy && File::exists($legacy)) {
             File::delete($legacy);
         }
     }
@@ -79,13 +85,14 @@ class DocumentFiles
 
         $legacy = self::legacyPath($document, $version, $uuid);
 
-        return File::exists($legacy) ? File::get($legacy) : null;
+        return $legacy && File::exists($legacy) ? File::get($legacy) : null;
     }
 
     public static function exists(string $document, string $version, string $uuid): bool
     {
-        return File::exists(self::path($document, $version, $uuid))
-            || File::exists(self::legacyPath($document, $version, $uuid));
+        $legacy = self::legacyPath($document, $version, $uuid);
+
+        return File::exists(self::path($document, $version, $uuid)) || ($legacy && File::exists($legacy));
     }
 
     /** Удаляет обе версии (оригинал и подписанную), в том числе старые открытые файлы */
@@ -93,7 +100,7 @@ class DocumentFiles
     {
         foreach (self::VERSIONS as $version) {
             foreach ([self::path($document, $version, $uuid), self::legacyPath($document, $version, $uuid)] as $file) {
-                if (File::exists($file)) {
+                if ($file && File::exists($file)) {
                     File::delete($file);
                 }
             }
@@ -102,7 +109,7 @@ class DocumentFiles
 
     private static function validate(string $document, string $version, string $uuid): void
     {
-        if (!in_array($document, self::DOCUMENTS, true) || !in_array($version, self::VERSIONS, true)) {
+        if (!in_array($document, array_merge(self::DOCUMENTS, [self::JOINING]), true) || !in_array($version, self::VERSIONS, true)) {
             throw new InvalidArgumentException('Unknown document file type');
         }
 
