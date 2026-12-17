@@ -76,6 +76,51 @@
                 padding-left: 4px;
             }
 
+            /* Документ свободным текстом: отступы и размеры — как в редакторе на сайте (.free-text в main.css) */
+            .free-text p{
+                text-indent: 0 !important;
+            }
+
+            .free-text h1, .free-text h2, .free-text h3,
+            .free-text h4, .free-text h5, .free-text h6{
+                font-size: 14px;
+                font-weight: bold;
+                margin: 12px 0 6px 0;
+                page-break-after: avoid;
+            }
+
+            .free-text h1{
+                font-size: 18px;
+                line-height: 22px;
+            }
+
+            .free-text h2{
+                font-size: 16px;
+                line-height: 20px;
+            }
+
+            .free-text ol{
+                padding-left: 0px;
+                margin: 5px 0;
+            }
+
+            .free-text ol ol, .free-text ul ol{
+                padding-left: 15px;
+            }
+
+            .free-text ul{
+                padding-left: 20px;
+                margin: 5px 0;
+            }
+
+            .free-text ol > li{
+                margin-top: 5px !important;
+            }
+
+            .free-text table{
+                margin: 8px 0;
+            }
+
             .signs_stamp{
                 position: fixed;
                 bottom: 0mm;

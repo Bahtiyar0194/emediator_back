@@ -30,7 +30,7 @@ class PointHtml
         'select', 'template', 'noscript', 'frame', 'frameset', 'base',
     ];
 
-    private const ALLOWED_ATTRIBUTES = ['style', 'colspan', 'rowspan', 'colwidth'];
+    private const ALLOWED_ATTRIBUTES = ['style', 'colspan', 'rowspan', 'colwidth', 'start'];
 
     // CSS-свойства, которые даёт редактор
     private const ALLOWED_STYLES = ['text-align', 'font-size', 'color', 'background-color', 'width', 'min-width'];
@@ -131,6 +131,111 @@ class PointHtml
         return trim($result);
     }
 
+    /**
+     * Документ свободным текстом: вместо дерева пунктов — один элемент
+     * {free: true, content: «весь текст»}. Режим хранится в самом тексте, поэтому
+     * одинаково работает в соглашении, договоре и шаблонах. Старые документы — по пунктам.
+     */
+    public static function isFree($points)
+    {
+        $first = is_array($points) ? reset($points) : null;
+
+        return (is_array($first) && ($first['free'] ?? null) === true)
+            || (is_object($first) && ($first->free ?? null) === true);
+    }
+
+    // Текст документа из формы перед сохранением: у свободного — ровно один элемент без подпунктов
+    public static function cleanDocument($points)
+    {
+        if (!self::isFree($points)) {
+            return self::cleanPoints($points);
+        }
+
+        $point = reset($points);
+
+        return [[
+            'point_id' => $point['point_id'] ?? null,
+            'free' => true,
+            'content' => self::clean($point['content'] ?? ''),
+            'children' => [],
+        ]];
+    }
+
+    /**
+     * Свободный текст для PDF: как в редакторе, без общей нумерации.
+     *  - первый абзац пункта списка развёрнут, иначе номер остаётся на отдельной строке;
+     *  - список с start="3" начинается с трёх (номера рисует CSS-счётчик);
+     *  - пустой абзац держит строку, а пустые абзацы в самом конце убираются.
+     */
+    public static function forFreeText($html)
+    {
+        $html = self::clean($html);
+        $html = preg_replace('~(?:<p[^>]*>(?:\s|&nbsp;|\x{00A0}|<br>)*</p>\s*)+$~u', '', $html) ?? $html;
+
+        if (trim($html) === '') {
+            return $html;
+        }
+
+        $document = new DOMDocument('1.0', 'UTF-8');
+
+        $previous = libxml_use_internal_errors(true);
+        $document->loadHTML(
+            '<?xml encoding="UTF-8"><div id="point-root">' . $html . '</div>',
+            LIBXML_HTML_NOIMPLIED | LIBXML_HTML_NODEFDTD | LIBXML_NONET
+        );
+        libxml_clear_errors();
+        libxml_use_internal_errors($previous);
+
+        $root = $document->getElementById('point-root');
+
+        if (!$root) {
+            return $html;
+        }
+
+        foreach (iterator_to_array($root->getElementsByTagName('li')) as $item) {
+            $first = $item->firstChild;
+
+            if (!$first instanceof DOMElement || strtolower($first->tagName) !== 'p') {
+                continue;
+            }
+
+            if ($first->hasAttribute('style')) {
+                $item->setAttribute('style', $first->getAttribute('style'));
+            }
+
+            while ($first->firstChild) {
+                $item->insertBefore($first->firstChild, $first);
+            }
+            $item->removeChild($first);
+        }
+
+        foreach ($root->getElementsByTagName('ol') as $list) {
+            $start = (int) $list->getAttribute('start');
+
+            if ($start > 1) {
+                $list->setAttribute('style', 'counter-reset: item ' . ($start - 1));
+            }
+        }
+
+        foreach ($root->getElementsByTagName('p') as $paragraph) {
+            if (!$paragraph->hasChildNodes()) {
+                $paragraph->appendChild($document->createTextNode("\u{00A0}"));
+            }
+        }
+
+        foreach ($root->getElementsByTagName('table') as $table) {
+            $table->removeAttribute('style');
+            $table->setAttribute('class', 'bordered');
+        }
+
+        $result = '';
+        foreach ($root->childNodes as $child) {
+            $result .= $document->saveHTML($child);
+        }
+
+        return $result;
+    }
+
     // Пункты деревом: [{content, children: [...]}, ...] (массивы или объекты)
     public static function cleanPoints($points)
     {
@@ -219,7 +324,7 @@ class PointHtml
                 $style = self::cleanStyle($value);
                 $style === '' ? $element->removeAttribute($name) : $element->setAttribute($name, $style);
             } elseif (!preg_match('/^[0-9,\s]{1,40}$/', $value)) {
-                // colspan / rowspan / colwidth — только числа
+                // colspan / rowspan / colwidth / start — только числа
                 $element->removeAttribute($name);
             }
         }

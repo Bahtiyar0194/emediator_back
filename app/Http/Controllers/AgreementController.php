@@ -912,7 +912,9 @@ class AgreementController extends Controller
                             $empty = $this->findEmptyPoint($value);
 
                             if ($empty !== null) {
-                                $fail(__('agreement.agreement_point_empty', ['num' => $empty]));
+                                $fail(PointHtml::isFree($value)
+                                    ? __('agreement.agreement_text_empty')
+                                    : __('agreement.agreement_point_empty', ['num' => $empty]));
                             }
                         },
                     ];
@@ -949,7 +951,7 @@ class AgreementController extends Controller
 
             // HTML пунктов — только разметка редактора: он попадает в PDF как есть
             if (isset($data['points'])) {
-                $data['points'] = PointHtml::cleanPoints($data['points']);
+                $data['points'] = PointHtml::cleanDocument($data['points']);
             }
 
             // Всё сохранение — одной транзакцией: при сбое на середине соглашение
@@ -1045,7 +1047,7 @@ class AgreementController extends Controller
                 }
 
                 // Данные договора: суммы + отредактированные пункты + выбранный шаблон
-                $contract_points = PointHtml::cleanPoints($request->input('contract_points', []));
+                $contract_points = PointHtml::cleanDocument($request->input('contract_points', []));
                 $contract_lang = $this->agreementService->contract_lang(['lang' => $request->input('contract_lang')]);
 
                 $contract_data = [
@@ -1560,7 +1562,9 @@ class AgreementController extends Controller
                     $empty = $this->findEmptyPoint($value);
 
                     if ($empty !== null) {
-                        $fail(__('agreement.contract_point_empty', ['num' => $empty]));
+                        $fail(PointHtml::isFree($value)
+                            ? __('agreement.contract_text_empty')
+                            : __('agreement.contract_point_empty', ['num' => $empty]));
                     }
                 },
             ],
