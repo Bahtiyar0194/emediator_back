@@ -10,4 +10,7 @@ class Mediator extends Model
     use HasFactory;
     protected $table = 'mediators';
     protected $primaryKey = 'id';
+
+    // Анкета для каталога: документам (снимок медиатора) и их сторонам эти поля не нужны
+    protected $hidden = ['cert_file', 'registry_url', 'location_id', 'languages', 'specializations', 'about'];
 }

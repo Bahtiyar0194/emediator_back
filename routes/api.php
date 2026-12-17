@@ -11,6 +11,8 @@ use App\Http\Controllers\ReportController;
 use App\Http\Controllers\AgreementController;
 use App\Http\Controllers\BillingController;
 use App\Http\Controllers\HealthController;
+use App\Http\Controllers\CabinetController;
+use App\Http\Controllers\MediatorApplicationController;
 /*
 |--------------------------------------------------------------------------
 | API Routes
@@ -43,6 +45,11 @@ Route::group([
         });
         Route::post('/by_token', [AuthController::class, 'by_token'])->middleware('throttle:60,1');
 
+        // Фото профилей: в списке их десятки, поэтому без общего лимита запросов
+        Route::get('/get_avatar/{file}', [CabinetController::class, 'avatar'])
+            ->where('file', \App\Support\Avatars::NAME)
+            ->withoutMiddleware('throttle:api');
+
         Route::group(['middleware' => ['auth:sanctum']], function () {
             Route::post('/sign_return', [AuthController::class, 'sign_return']);
             Route::get('/me', [AuthController::class, 'me']);
@@ -53,8 +60,6 @@ Route::group([
             //Route::post('/change_theme/{theme_slug}', [AuthController::class, 'change_theme']);
             //Route::post('/change_location/{location_id}', [AuthController::class, 'change_location']);
             // Route::post('/update', [AuthController::class, 'update']);
-            // Route::post('/upload_avatar', [AuthController::class, 'upload_avatar']);
-            // Route::post('/delete_avatar', [AuthController::class, 'delete_avatar']);
             // Route::post('/change_password', [AuthController::class, 'change_password']);
             Route::post('/logout', [AuthController::class, 'logout']);
         });
@@ -118,6 +123,31 @@ Route::group([
             Route::post('/packages/{package_id}', [BillingController::class, 'savePackage']);
             Route::post('/packages/{package_id}/delete', [BillingController::class, 'deletePackage']);
         });
+    });
+
+    // Личный кабинет: фото и заявка медиатора
+    Route::group([
+        'prefix' => 'cabinet',
+        'middleware' => ['auth:sanctum'],
+    ], function ($router) {
+        Route::get('/profile', [CabinetController::class, 'profile']);
+        Route::post('/application', [CabinetController::class, 'submit'])->middleware('throttle:10,1');
+        Route::post('/application/withdraw', [CabinetController::class, 'withdraw']);
+        Route::get('/certificate', [CabinetController::class, 'certificate']);
+        Route::post('/avatar', [CabinetController::class, 'uploadAvatar'])->middleware('throttle:10,1');
+        Route::post('/avatar/delete', [CabinetController::class, 'deleteAvatar']);
+    });
+
+    // Проверка заявок медиаторов — только администратор
+    Route::group([
+        'prefix' => 'mediator_applications',
+        'middleware' => ['auth:sanctum', 'admin'],
+    ], function ($router) {
+        Route::get('/', [MediatorApplicationController::class, 'index']);
+        Route::get('/pending-count', [MediatorApplicationController::class, 'pendingCount']);
+        Route::get('/{id}/certificate', [MediatorApplicationController::class, 'certificate']);
+        Route::post('/{id}/approve', [MediatorApplicationController::class, 'approve']);
+        Route::post('/{id}/decline', [MediatorApplicationController::class, 'decline']);
     });
 
     // Отчёты — только администратор

@@ -1,0 +1,248 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Language;
+use App\Models\User;
+use App\Services\ErrorAlerts;
+use App\Services\LocationService;
+use App\Services\MediatorApplications;
+use App\Support\Avatars;
+use App\Support\CertificateFiles;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Crypt;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
+use Validator;
+
+/**
+ * Личный кабинет: фото профиля и заявка медиатора.
+ * Проверка заявок администратором — MediatorApplicationController.
+ */
+class CabinetController extends Controller
+{
+    const MAX_FILE_KB = 5120;
+
+    private $applications;
+
+    public function __construct(MediatorApplications $applications)
+    {
+        $this->applications = $applications;
+    }
+
+    public function profile(Request $request, LocationService $locations)
+    {
+        $user = auth()->user();
+        $data = $user->data ? json_decode(Crypt::decryptString($user->data)) : null;
+
+        return response()->json([
+            'contacts' => [
+                'phone' => $data->phone ?? null,
+                'email' => $data->email ?? null,
+                'location_id' => $data->location->id ?? null,
+            ],
+            'mediator' => $this->applications->mediator($user),
+            'application' => $this->applications->latest($user->user_id),
+            'has_certificate' => (bool) $this->applications->currentCertificate($user->user_id),
+            'languages' => MediatorApplications::LANGUAGES,
+            'specializations' => MediatorApplications::SPECIALIZATIONS,
+            'locations' => $locations->get_locations($this->language($request)),
+        ], 200);
+    }
+
+    public function submit(Request $request)
+    {
+        $this->language($request);
+        $userId = auth()->id();
+
+        $validator = Validator::make($request->all(), [
+            'phone' => ['required', 'string', 'max:30', function ($attribute, $value, $fail) {
+                if (!preg_match('/^7\d{10}$/D', preg_replace('/\D/', '', (string) $value))) {
+                    $fail(__('mediator.phone_invalid'));
+                }
+            }],
+            'email' => 'required|string|email|max:100',
+            'location_id' => ['required', 'integer', function ($attribute, $value, $fail) {
+                // Город или район, а не страна и не область
+                if (!DB::table('locations')->where('location_id', $value)->exists()
+                    || DB::table('locations')->where('parent_id', $value)->exists()) {
+                    $fail(__('mediator.location_invalid'));
+                }
+            }],
+            'association_name_short' => 'required|string|between:2,200',
+            'association_name_full' => 'required|string|between:2,200',
+            'cert_num' => 'required|string|max:100',
+            'cert_date' => 'required|date_format:Y-m-d|after:2000-01-01|before_or_equal:today',
+            // Ссылку открывает администратор: только http(s), не javascript:
+            'registry_url' => ['nullable', 'string', 'max:500', 'regex:~^https?://[^\s]+\.[^\s]+$~iuD'],
+            'languages' => 'required|array|min:1',
+            'languages.*' => Rule::in(MediatorApplications::LANGUAGES),
+            'specializations' => 'required|array|min:1',
+            'specializations.*' => Rule::in(MediatorApplications::SPECIALIZATIONS),
+            'about' => 'nullable|string|max:1000',
+            'consent' => 'accepted',
+            'certificate' => [
+                Rule::requiredIf(!$this->applications->currentCertificate($userId)),
+                'nullable', 'file',
+                'mimetypes:' . implode(',', CertificateFiles::TYPES),
+                'max:' . self::MAX_FILE_KB,
+            ],
+        ], [
+            'certificate.required' => __('mediator.certificate_required'),
+            'certificate.uploaded' => __('mediator.certificate_size'),
+            'certificate.max' => __('mediator.certificate_size'),
+            'certificate.mimetypes' => __('mediator.certificate_type'),
+            'cert_date.date_format' => __('mediator.cert_date_invalid'),
+            'cert_date.after' => __('mediator.cert_date_invalid'),
+            'cert_date.before_or_equal' => __('mediator.cert_date_invalid'),
+            'registry_url.regex' => __('mediator.registry_url_invalid'),
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json($validator->errors(), 422);
+        }
+
+        $text = function ($field) use ($request) {
+            return trim((string) $request->input($field)) ?: null;
+        };
+
+        // Порядок — как в списках, без повторов
+        $chosen = function ($field, $options) use ($request) {
+            return array_values(array_intersect($options, (array) $request->input($field)));
+        };
+
+        $locationId = (int) $request->location_id;
+
+        $result = $this->applications->submit($userId, [
+            'phone' => $text('phone'),
+            'email' => $text('email'),
+            'location_id' => $locationId,
+            'is_district' => DB::table('locations as l')
+                ->join('types_of_locations as t', 't.location_type_id', '=', 'l.location_type_id')
+                ->where('l.location_id', $locationId)
+                ->value('t.location_type_slug') === 'district',
+            'association_name_short' => $text('association_name_short'),
+            'association_name_full' => $text('association_name_full'),
+            'cert_num' => $text('cert_num'),
+            'cert_date' => $request->cert_date,
+            'registry_url' => $text('registry_url'),
+            'languages' => $chosen('languages', MediatorApplications::LANGUAGES),
+            'specializations' => $chosen('specializations', MediatorApplications::SPECIALIZATIONS),
+            'about' => $text('about'),
+        ], $request->hasFile('certificate') ? $request->file('certificate')->get() : null);
+
+        if (is_string($result)) {
+            return response()->json(['message' => __($result)], 422);
+        }
+
+        $this->notifyAdmin($result['id']);
+
+        return response()->json($result, 200);
+    }
+
+    public function withdraw(Request $request)
+    {
+        $this->language($request);
+
+        if ($error = $this->applications->withdraw(auth()->id())) {
+            return response()->json(['message' => __($error)], 422);
+        }
+
+        return response()->json(['ok' => true], 200);
+    }
+
+    // Свой скан: из последней заявки или действующий
+    public function certificate()
+    {
+        return self::certificateResponse($this->applications->currentCertificate(auth()->id()));
+    }
+
+    public static function certificateResponse(?string $file)
+    {
+        $bytes = $file ? CertificateFiles::get($file) : null;
+
+        if ($bytes === null) {
+            return response()->json(['message' => 'File not found'], 404);
+        }
+
+        $type = (new \finfo(FILEINFO_MIME_TYPE))->buffer($bytes);
+
+        return response($bytes, 200, [
+            'Content-Type' => in_array($type, CertificateFiles::TYPES, true) ? $type : 'application/octet-stream',
+            'X-Content-Type-Options' => 'nosniff',
+            'Cache-Control' => 'private, no-store',
+        ]);
+    }
+
+    /* ---------- Фото ---------- */
+
+    public function uploadAvatar(Request $request)
+    {
+        $this->language($request);
+
+        $validator = Validator::make($request->all(), [
+            'photo' => 'required|file|mimetypes:image/jpeg,image/png|max:' . self::MAX_FILE_KB,
+        ]);
+
+        $name = $validator->fails() ? null : Avatars::put($request->file('photo')->get());
+
+        if (!$name) {
+            return response()->json(['message' => __('mediator.photo_invalid')], 422);
+        }
+
+        return $this->saveAvatar($name);
+    }
+
+    public function deleteAvatar()
+    {
+        return $this->saveAvatar(null);
+    }
+
+    // Фото по случайному имени: <img> не передаёт токен входа
+    public function avatar(string $file)
+    {
+        $path = Avatars::find($file);
+
+        if (!$path) {
+            return response()->json(['message' => 'File not found'], 404);
+        }
+
+        // Новое фото получает новое имя — это можно хранить в кеше браузера
+        return response()->file($path, [
+            'Content-Type' => 'image/jpeg',
+            'X-Content-Type-Options' => 'nosniff',
+            'Cache-Control' => 'public, max-age=31536000, immutable',
+        ]);
+    }
+
+    private function saveAvatar(?string $name)
+    {
+        $user = User::findOrFail(auth()->id());
+        $old = $user->avatar;
+        $user->avatar = $name;
+        $user->save();
+        Avatars::delete($old);
+
+        return response()->json(['avatar' => $name], 200);
+    }
+
+    /* ---------- Вспомогательное ---------- */
+
+    private function language(Request $request)
+    {
+        $tag = in_array($request->lang, ['ru', 'kk'], true) ? $request->lang : 'ru';
+        app()->setLocale($tag);
+
+        return Language::where('lang_tag', $tag)->firstOrFail();
+    }
+
+    // В Telegram — только номер заявки, без данных человека
+    private function notifyAdmin(int $id): void
+    {
+        if (app(ErrorAlerts::class)->enabled()) {
+            dispatch(function () use ($id) {
+                app(ErrorAlerts::class)->send("📝 Заявка медиатора №{$id} ждёт проверки\nКабинет → Заявки медиаторов");
+            })->afterResponse();
+        }
+    }
+}
