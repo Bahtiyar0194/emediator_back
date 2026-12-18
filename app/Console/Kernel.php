@@ -33,6 +33,11 @@ class Kernel extends ConsoleKernel
         $schedule->call(function () {
             \App\Models\TempSignToken::where('created_at', '<', now()->subDay())->delete();
         })->daily();
+
+        // Уведомления в кабинете старше 90 дней не нужны
+        $schedule->call(function () {
+            app(\App\Services\UserNotifier::class)->prune();
+        })->daily();
     }
 
     /**

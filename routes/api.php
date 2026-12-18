@@ -13,6 +13,7 @@ use App\Http\Controllers\BillingController;
 use App\Http\Controllers\HealthController;
 use App\Http\Controllers\CabinetController;
 use App\Http\Controllers\MediatorApplicationController;
+use App\Http\Controllers\NotificationController;
 /*
 |--------------------------------------------------------------------------
 | API Routes
@@ -81,6 +82,16 @@ Route::group([
                 Route::post('/update', [UserController::class, 'update_user']);
             });
         });
+    });
+
+    // Уведомления в кабинете («колокольчик») — свои у каждого вошедшего
+    Route::group([
+        'prefix' => 'notifications',
+        'middleware' => ['auth:sanctum'],
+    ], function ($router) {
+        Route::get('/', [NotificationController::class, 'index']);
+        Route::post('/read_all', [NotificationController::class, 'readAll']);
+        Route::post('/{id}/read', [NotificationController::class, 'read'])->whereNumber('id');
     });
 
     Route::group([

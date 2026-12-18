@@ -40,6 +40,7 @@ use Carbon\Carbon;
 use App\Services\LocationService;
 use App\Services\AgreementService;
 use App\Services\ErrorAlerts;
+use App\Services\UserNotifier;
 use App\Support\PointHtml;
 use App\Support\DocumentFiles;
 use App\Exceptions\SigexException;
@@ -598,6 +599,9 @@ class AgreementController extends Controller
             return response()->json(['message' => __('agreement.access_denied')], 403);
         }
 
+        // Документ открыт — уведомления по нему прочитаны
+        app(UserNotifier::class)->markAgreementRead((int) auth()->user()->user_id, (int) $agreement->agreement_id);
+
         $custom_agreement_types = ['arbitary', 'custom'];
 
         if(in_array($agreement->agreement_slug, $custom_agreement_types)){
@@ -1145,6 +1149,13 @@ class AgreementController extends Controller
             foreach ($filesToDelete as $contractUuid) {
                 DocumentFiles::deleteAll('contract', $contractUuid);
             }
+
+            // Уведомления участникам — после сохранения: их сбой сохранению не мешает
+            app(UserNotifier::class)->documentSaved(
+                isset($edit_agreement) ? $edit_agreement : $new_agreement,
+                (int) auth()->user()->user_id,
+                !isset($edit_agreement)
+            );
 
             return response()->json([
                 'status' => 'success',
@@ -1795,12 +1806,25 @@ class AgreementController extends Controller
             // 📌 Получение актуальных подписей из Sigex
             $responseData = $this->sigexRequest('GET', $apiUrl . '/' . $document->sigex_document_id);
 
+            // Кто подписал сейчас — для уведомлений: стороны, у которых подпись появилась
+            $partyIds = collect($parties)->pluck('id')->all();
+            $signedBefore = $model::whereIn('id', $partyIds)->whereNotNull('sigex_sign_id')->pluck('id')->all();
+
             $this->updateSignatures($parties, $responseData['signatures'], $model, $document);
+
+            $signerIds = $model::whereIn('id', array_diff($partyIds, $signedBefore))
+                ->whereNotNull('sigex_sign_id')
+                ->get(['user_id', 'representative_id'])
+                ->map(fn ($party) => $party->representative_id ?: $party->user_id)
+                ->all();
 
             // 📌 Регенерация файла (чтобы наложить штампы подписей на PDF)
             $this->generateDocument($type, $agreement, $language);
 
             DB::commit();
+
+            // Уведомления участникам: новая подпись, подписан всеми, очередь медиатора
+            app(UserNotifier::class)->documentSigned($agreement, $mode, $signerIds);
 
             // Все стороны подписали — письмо медиатору, что его очередь. После ответа:
             // подписавший не ждёт отправки почты, а сбой почты не влияет на подпись

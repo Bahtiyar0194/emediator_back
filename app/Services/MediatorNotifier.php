@@ -89,6 +89,12 @@ class MediatorNotifier
         return $sent;
     }
 
+    // Кто должен подписать документ последним, если ждут только его (медиатор или его представитель)
+    public function turnSigner(Agreement $agreement, string $type): ?int
+    {
+        return $this->context($agreement, $type)['signer_id'] ?? null;
+    }
+
     /**
      * Документ ждёт только медиатора: [document_id, signer_id] или null.
      * Подписант за медиатора — его представитель, если есть, иначе сам медиатор.
