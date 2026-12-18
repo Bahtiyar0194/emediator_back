@@ -260,8 +260,8 @@ class AgreementController extends Controller
             'contract_status_lang.status_type_name as contract_status_name'
         );
 
-        // Соглашения одного медиатора (переход из отчёта) — только администраторам, по всем соглашениям
-        $mediatorFilter = $request->filled('mediator_id') && $this->isAdmin($auth_user)
+        // Соглашения одного медиатора (переход из отчёта) — только главному администратору, по всем соглашениям
+        $mediatorFilter = $request->filled('mediator_id') && $this->isSuperAdmin($auth_user)
             ? (int) $request->mediator_id
             : null;
 
@@ -275,8 +275,8 @@ class AgreementController extends Controller
             });
         }
 
-        // «Показать все соглашения» — только администраторам; остальным всегда только свои
-        if (!$mediatorFilter && !($request->has('show_all_agreements') && $this->isAdmin($auth_user))) {
+        // «Показать все соглашения» — только главному администратору; остальным (и обычным админам) всегда только свои
+        if (!$mediatorFilter && !($request->has('show_all_agreements') && $this->isSuperAdmin($auth_user))) {
             $this->scopeMyAgreements($agreements, $auth_user->user_id);
         }
 
@@ -358,8 +358,12 @@ class AgreementController extends Controller
         // Стороны в строке списка — по ним соглашения и отличают друг от друга
         $parties = $this->listPartiesByUuid(collect($paginator->items())->pluck('uuid'));
 
-        $paginator->getCollection()->transform(function ($row) use ($parties) {
+        // Главный администратор видит чужие соглашения в списке, но открыть может только те, где он участник
+        $openable = $this->participantUuids(collect($paginator->items())->pluck('uuid'), $auth_user->user_id);
+
+        $paginator->getCollection()->transform(function ($row) use ($parties, $openable) {
             $row->parties = $parties[$row->uuid] ?? [];
+            $row->can_open = isset($openable[$row->uuid]);
             return $row;
         });
 
@@ -452,6 +456,30 @@ class AgreementController extends Controller
     }
 
     // Пользователь — инициатор, сторона или представитель стороны
+    // uuid соглашений из списка, которые пользователь может открыть (как в canAccessAgreement): [uuid => true]
+    private function participantUuids($uuids, $userId)
+    {
+        if ($uuids->isEmpty()) {
+            return [];
+        }
+
+        $inContract = DB::table('mediation_contract_parties')
+            ->join('mediation_contracts', 'mediation_contracts.mediation_contract_id', '=', 'mediation_contract_parties.mediation_contract_id')
+            ->where(function ($q) use ($userId) {
+                $q->where('mediation_contract_parties.user_id', $userId)
+                    ->orWhere('mediation_contract_parties.representative_id', $userId);
+            })
+            ->select('mediation_contracts.agreement_id');
+
+        $query = DB::table('agreements')->whereIn('agreements.uuid', $uuids->all());
+        $this->scopeMyAgreements($query, $userId);
+
+        $mine = $query->pluck('agreements.uuid')
+            ->merge(DB::table('agreements')->whereIn('uuid', $uuids->all())->whereIn('agreement_id', $inContract)->pluck('uuid'));
+
+        return $mine->flip()->map(fn () => true)->all();
+    }
+
     private function scopeMyAgreements($query, $userId)
     {
         return $query->where(function ($q) use ($userId) {
@@ -1932,19 +1960,20 @@ class AgreementController extends Controller
             ?? Language::where('lang_tag', '=', 'ru')->first();
     }
 
-    private function isAdmin($user)
+    // Чужие соглашения в списке видит только главный администратор; открыть их не может никто (договор присоединения, раздел 9)
+    private function isSuperAdmin($user)
     {
-        return $user && $user->hasRole(['super_admin', 'admin']);
+        return $user && $user->hasRole('super_admin');
     }
 
-    // Видеть соглашение: администратор, инициатор, сторона или представитель стороны соглашения или договора
+    // Открыть соглашение: инициатор, сторона или представитель стороны соглашения или договора
     private function canAccessAgreement($user, $agreement)
     {
         if (!$user) {
             return false;
         }
 
-        if ($this->isAdmin($user) || (int) $agreement->initiator_id === (int) $user->user_id) {
+        if ((int) $agreement->initiator_id === (int) $user->user_id) {
             return true;
         }
 

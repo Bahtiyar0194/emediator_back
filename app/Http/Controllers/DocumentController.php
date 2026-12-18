@@ -224,10 +224,6 @@ class DocumentController extends Controller
 
     private function userHasAccess($authUser, $type, $document)
     {
-        if ($authUser->hasRole(['super_admin', 'admin'])) {
-            return true;
-        }
-
         if ($type === 'agreement') {
             $isParty = AgreementParty::where('agreement_id', $document->agreement_id)
                 ->where(function ($query) use ($authUser) {
