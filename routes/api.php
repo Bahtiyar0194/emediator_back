@@ -113,7 +113,7 @@ Route::group([
         });
     });
 
-    // Пакеты подписей: свой баланс — любому вошедшему, начисления — только администратор
+    // Пакеты подписей: свой баланс — любому вошедшему, пакеты пользователей и начисления — только главный администратор
     Route::group([
         'prefix' => 'billing',
         'middleware' => ['auth:sanctum'],
@@ -122,13 +122,10 @@ Route::group([
         Route::post('/order', [BillingController::class, 'order']);
         Route::post('/order/{order_id}/cancel', [BillingController::class, 'cancelOwn']);
 
-        Route::group(['middleware' => ['admin']], function () {
+        // Пакеты пользователей, начисления и страница «Заказы подписей» с тарифами — только главный администратор
+        Route::group(['middleware' => ['super_admin']], function () {
             Route::get('/user/{user_id}', [BillingController::class, 'user']);
             Route::post('/add', [BillingController::class, 'add']);
-        });
-
-        // Страница «Заказы подписей» с тарифами — только главный администратор
-        Route::group(['middleware' => ['super_admin']], function () {
             Route::get('/orders', [BillingController::class, 'orders']);
             Route::get('/orders/pending-count', [BillingController::class, 'pendingCount']);
             Route::post('/orders/{order_id}/approve', [BillingController::class, 'approve']);

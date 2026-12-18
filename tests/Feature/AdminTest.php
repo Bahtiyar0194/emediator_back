@@ -27,9 +27,10 @@ class AdminTest extends DatabaseTestCase
             ['get', 'billing/packages'], ['post', 'billing/packages'], ['post', 'billing/packages/1'], ['post', 'billing/packages/1/delete'],
             ['get', 'mediator_applications'], ['get', 'mediator_applications/pending-count'],
             ['get', 'mediator_applications/1/certificate'], ['post', 'mediator_applications/1/approve'], ['post', 'mediator_applications/1/decline'],
+            ['get', "billing/user/$mediator->user_id"], ['post', 'billing/add'],
         ];
 
-        // Обычный администратор: страницы закрыты, работа с пользователями осталась
+        // Обычный администратор: страницы и подписи закрыты, список пользователей остался
         $this->createUser(self::ADMIN, [2, 4]);
         $this->loginAs(self::ADMIN);
 
@@ -37,12 +38,11 @@ class AdminTest extends DatabaseTestCase
             $this->json($method, "/api/v1/$path")->assertStatus(403);
         }
 
-        $this->getJson("/api/v1/billing/user/$mediator->user_id")->assertOk();
         $this->postJson('/api/v1/users/get', ['lang' => 'ru'])->assertOk();
 
         DB::table('users_roles')->insert(['user_id' => $this->userId(self::ADMIN), 'role_type_id' => 1]);
 
-        foreach (['reports/mediators', 'billing/orders', 'billing/packages', 'mediator_applications'] as $path) {
+        foreach (['reports/mediators', 'billing/orders', 'billing/packages', 'mediator_applications', "billing/user/$mediator->user_id"] as $path) {
             $this->getJson("/api/v1/$path")->assertOk();
         }
     }
@@ -68,7 +68,7 @@ class AdminTest extends DatabaseTestCase
     public function test_balance_cannot_become_negative()
     {
         $mediator = $this->createMediator();
-        $this->createUser(self::ADMIN, [2, 4]);
+        $this->createUser(self::ADMIN, [1, 4]);
 
         $this->loginAs(self::ADMIN)->postJson('/api/v1/billing/add', [
             'user_id' => $mediator->user_id, 'type' => 'adjust', 'amount' => -4, 'comment' => 'Проверка', 'lang' => 'ru',
