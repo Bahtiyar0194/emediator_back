@@ -140,7 +140,7 @@ class ReportController extends Controller
         $balances = $balanceService->balances($rows->pluck('user_id')->all());
         $admins = DB::table('users_roles as r')
             ->join('types_of_user_roles as t', 't.role_type_id', '=', 'r.role_type_id')
-            ->whereIn('t.role_type_slug', ['super_admin', 'admin'])
+            ->whereIn('t.role_type_slug', ['owner', 'super_admin', 'admin'])
             ->pluck('r.user_id')
             ->map(function ($id) {
                 return (int) $id;

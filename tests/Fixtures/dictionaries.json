@@ -3385,6 +3385,11 @@
             "role_type_id": 4,
             "role_type_slug": "user",
             "show_status_id": 1
+        },
+        {
+            "role_type_id": 5,
+            "role_type_slug": "owner",
+            "show_status_id": 1
         }
     ],
     "types_of_user_roles_lang": [
@@ -3434,6 +3439,18 @@
             "id": 8,
             "user_role_type_name": "Пользователь",
             "role_type_id": 4,
+            "lang_id": 2
+        },
+        {
+            "id": 9,
+            "user_role_type_name": "Иесі",
+            "role_type_id": 5,
+            "lang_id": 1
+        },
+        {
+            "id": 10,
+            "user_role_type_name": "Владелец",
+            "role_type_id": 5,
             "lang_id": 2
         }
     ]

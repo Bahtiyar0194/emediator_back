@@ -458,6 +458,7 @@ class AuthController extends Controller
                 'types_of_user_roles.role_type_slug',
                 'types_of_user_roles_lang.user_role_type_name'
             )
+            ->orderByRaw(\App\Models\RoleType::ORDER)
             ->get();
 
         foreach ($roles as $role) {

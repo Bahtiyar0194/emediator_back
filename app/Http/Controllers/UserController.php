@@ -10,6 +10,7 @@ use App\Models\RoleType;
 use App\Models\Language;
 
 use Illuminate\Http\Request;
+use Illuminate\Pagination\LengthAwarePaginator;
 use DB;
 use Validator;
 
@@ -48,7 +49,8 @@ class UserController extends Controller
             ->select(
                 'types_of_user_roles.role_type_id',
                 'types_of_user_roles_lang.user_role_type_name'
-            );
+            )
+            ->orderByRaw(RoleType::ORDER);
 
         // Получаем список ролей
         $rolesList = $roles->get();
@@ -173,8 +175,14 @@ class UserController extends Controller
                 'users.created_at',
                 'types_of_status_lang.status_type_name',
                 'types_of_status.color as status_color',
-            )
-            ->orderBy($sortKey, $sortDirection);
+            );
+
+        // Почта и телефон лежат в зашифрованных данных: ищем и сортируем по ним отдельно (paginateByContacts)
+        $contactSort = ['users.email' => 'email', 'users.phone' => 'phone'][$sortKey] ?? null;
+
+        if (!$contactSort) {
+            $users->orderBy($sortKey, $sortDirection);
+        }
 
         // Применяем фильтрацию по параметрам из запроса
         $user_fio = $request->user;
@@ -196,16 +204,6 @@ class UserController extends Controller
             $users->where('users.iin', 'LIKE', '%' . $iin . '%');
         }
 
-        // Фильтрация по email
-        if (!empty($email)) {
-            $users->where('users.email', 'LIKE', '%' . $email . '%');
-        }
-
-        // Фильтрация по телефону
-        if (!empty($phone)) {
-            $users->where('users.phone', 'LIKE', '%' . $phone . '%');
-        }
-
         // Фильтрация по статусу
         if (!empty($statuses_id)) {
             $users->whereIn('users.status_type_id', $statuses_id);
@@ -213,7 +211,8 @@ class UserController extends Controller
 
         // Фильтрация по роли
         if (!empty($roles_id)) {
-            $users->whereIn('users_roles.role_type_id', $roles_id);
+            // Подзапрос, а не join: человек с несколькими выбранными ролями — одна строка
+            $users->whereIn('users.user_id', UserRole::whereIn('role_type_id', (array) $roles_id)->select('user_id'));
         }
 
         // Фильтрация по дате создания
@@ -225,8 +224,11 @@ class UserController extends Controller
             $users->where('users.created_at', '<=', $created_at_to . ' 23:59:59');
         }
         
-        $paginatedUsers = $users->paginate($per_page)->onEachSide(1);
-        
+        $paginatedUsers = $contactSort || !empty($email) || !empty($phone)
+            ? $this->paginateByContacts($users, (string) $email, (string) $phone, $contactSort, $sortDirection, (int) $per_page)
+            : $users->paginate($per_page);
+        $paginatedUsers->onEachSide(1);
+
         // Теперь модифицируем коллекцию
         $paginatedUsers->getCollection()->transform(function ($user) {
 
@@ -245,6 +247,68 @@ class UserController extends Controller
         return response()->json($paginatedUsers, 200);
     }
 
+    /**
+     * Страница списка с поиском или сортировкой по почте и телефону. Контакты расшифровываем
+     * в памяти у всех, кто прошёл остальные фильтры: открытых копий в базе не держим.
+     */
+    private function paginateByContacts($users, string $email, string $phone, ?string $sort, string $direction, int $perPage)
+    {
+        $email = mb_strtolower(trim($email));
+        // Номер может быть ещё не дописан; одна семёрка — это только маска поля
+        $phone = preg_replace(['/\D/', '/^8/', '/^7$/'], ['', '7', ''], $phone);
+
+        $rows = (clone $users)->toBase()->get()->map(function ($row) {
+            $data = $row->data ? json_decode(Crypt::decryptString($row->data)) : null;
+
+            return [
+                'id' => $row->user_id,
+                'email' => mb_strtolower($data->email ?? ''),
+                'phone' => $this->phoneDigits($data->phone ?? ''),
+            ];
+        })->filter(function ($row) use ($email, $phone) {
+            // Номер вводят с начала (маска +7), почту — любую часть
+            return ($email === '' || str_contains($row['email'], $email))
+                && ($phone === '' || str_starts_with($row['phone'], $phone));
+        });
+
+        if ($sort) {
+            $rows = $rows->sort(function ($a, $b) use ($sort, $direction) {
+                // Без почты или телефона — всегда в конце
+                if (($a[$sort] === '') !== ($b[$sort] === '')) {
+                    return $a[$sort] === '' ? 1 : -1;
+                }
+
+                $order = strcmp($a[$sort], $b[$sort]);
+
+                return ($direction === 'desc' ? -$order : $order) ?: $a['id'] <=> $b['id'];
+            });
+        }
+
+        $page = LengthAwarePaginator::resolveCurrentPage();
+        $ids = $rows->pluck('id')->forPage($page, $perPage)->values();
+        $found = $users->whereIn('users.user_id', $ids)->get()->keyBy('user_id');
+
+        return new LengthAwarePaginator(
+            $ids->map(fn ($id) => $found->get($id))->filter()->values(),
+            $rows->count(),
+            $perPage,
+            $page,
+            ['path' => LengthAwarePaginator::resolveCurrentPath()]
+        );
+    }
+
+    // Только цифры; 8 701… и 701… приводим к 7701…
+    private function phoneDigits(string $phone): string
+    {
+        $digits = preg_replace('/\D/', '', $phone);
+
+        if (strlen($digits) === 11 && $digits[0] === '8') {
+            return '7' . substr($digits, 1);
+        }
+
+        return strlen($digits) === 10 ? '7' . $digits : $digits;
+    }
+
     public function get_user(Request $request)
     {
         $user = User::findOrFail($request->user_id);
@@ -259,7 +323,9 @@ class UserController extends Controller
                 'types_of_user_roles.role_type_id',
                 'types_of_user_roles.role_type_slug',
                 'types_of_user_roles_lang.user_role_type_name'
-            );
+            )
+            // Порядок важен: первая из выбранных ролей станет текущей (update_user)
+            ->orderByRaw(RoleType::ORDER);
 
         // Выполняем запрос на получение списка ролей
         $rolesList = $rolesQuery->get();
@@ -346,7 +412,8 @@ class UserController extends Controller
 
         $user = User::findOrFail($request->user_id);
         $actor = auth()->user();
-        $actorIsSuper = $actor->hasRole('super_admin');
+        $actorIsOwner = $actor->hasRole('owner');
+        $actorIsSuper = $actor->hasRole('super_admin'); // владелец — тоже
 
         // Роли — только существующие
         $newRoleIds = collect($new_roles)->pluck('role_type_id')->map(function ($id) {
@@ -359,13 +426,18 @@ class UserController extends Controller
             return response()->json(['roles_count' => [__('auth.forbidden')]], 422);
         }
 
-        // Права администраторов меняет только главный администратор (super_admin):
-        // обычный администратор не может ни выдать себе или другому admin/super_admin,
-        // ни снять их, ни править карточку другого администратора
-        $privileged = ['super_admin', 'admin'];
+        // Владельца назначает, снимает и правит только владелец
+        $privileged = ['owner', 'super_admin', 'admin'];
         $currentPrivileged = $user->roles()->whereIn('role_type_slug', $privileged)->pluck('role_type_slug')->sort()->values();
         $newPrivileged = $roleSlugs->values()->intersect($privileged)->sort()->values();
 
+        if (!$actorIsOwner && ($currentPrivileged->contains('owner') || $newPrivileged->contains('owner'))) {
+            return response()->json(['roles_count' => [__('auth.owner_role_owner_only')]], 422);
+        }
+
+        // Права администраторов меняет только главный администратор (super_admin):
+        // обычный администратор не может ни выдать себе или другому admin/super_admin,
+        // ни снять их, ни править карточку другого администратора
         if (!$actorIsSuper) {
             $editsOtherAdmin = $currentPrivileged->isNotEmpty() && (int) $user->user_id !== (int) $actor->user_id;
 
@@ -375,10 +447,14 @@ class UserController extends Controller
             }
         }
 
-        // Главный администратор не снимает super_admin сам с себя — иначе
-        // управлять администраторами станет некому
-        if ((int) $user->user_id === (int) $actor->user_id && $actorIsSuper && !$newPrivileged->contains('super_admin')) {
-            return response()->json(['roles_count' => [__('auth.cannot_drop_own_super_admin')]], 422);
+        // Владелец и главный администратор не снимают эту роль сами с себя — иначе
+        // управлять остальными станет некому
+        if ((int) $user->user_id === (int) $actor->user_id && $actorIsSuper) {
+            $ownRole = $actorIsOwner ? 'owner' : 'super_admin';
+
+            if (!$newPrivileged->contains($ownRole)) {
+                return response()->json(['roles_count' => [__("auth.cannot_drop_own_$ownRole")]], 422);
+            }
         }
 
         $user->first_name = $request->first_name;

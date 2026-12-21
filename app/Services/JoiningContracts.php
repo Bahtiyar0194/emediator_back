@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\JoiningContract;
 use App\Models\Mediator;
+use App\Models\OperatorDetails;
 use App\Models\User;
 use App\Support\DocumentFiles;
 use Barryvdh\DomPDF\Facade\Pdf;
@@ -32,8 +33,12 @@ class JoiningContracts
     // Без данных ИП договор не с кем заключать — считаем выключенным
     public static function enabled(): bool
     {
-        return (bool) config('joining_contract.enabled')
-            && count(array_filter(config('joining_contract.operator'))) === 5;
+        return (bool) config('joining_contract.enabled') && self::operator() !== null;
+    }
+
+    private static function operator(): ?array
+    {
+        return optional(OperatorDetails::current())->forContract();
     }
 
     /** Для кабинета; null — человеку договор не нужен и подписанного нет */
@@ -217,7 +222,7 @@ class JoiningContracts
             'cert_date' => substr((string) ($mediator['cert_date'] ?? ''), 0, 10),
             'phone' => $source['phone'] ?? null,
             'email' => $source['email'] ?? null,
-            'operator' => config('joining_contract.operator'),
+            'operator' => self::operator(),
             'text' => sha1_file(view()->getFinder()->find(self::VIEW)),
         ];
     }

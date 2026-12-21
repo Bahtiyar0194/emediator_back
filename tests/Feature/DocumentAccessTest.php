@@ -93,6 +93,10 @@ class DocumentAccessTest extends DatabaseTestCase
             $this->assertFalse($rows->firstWhere('uuid', $this->uuid)['can_open']);
         }
 
+        // Владельцу содержание чужих документов тоже закрыто
+        \Illuminate\Support\Facades\DB::table('users_roles')->insert(['user_id' => $this->userId(self::ADMIN), 'role_type_id' => 5]);
+        $closed();
+
         // Участник открывает своё соглашение, в списке оно доступно
         $this->loginAs(self::SECOND);
         $rows = collect($this->postJson('/api/v1/agreement/get', ['lang' => 'ru'])->assertOk()->json('data'));

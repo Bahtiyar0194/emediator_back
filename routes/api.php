@@ -12,9 +12,11 @@ use App\Http\Controllers\AgreementController;
 use App\Http\Controllers\BillingController;
 use App\Http\Controllers\HealthController;
 use App\Http\Controllers\CabinetController;
+use App\Http\Controllers\ContactsController;
 use App\Http\Controllers\JoiningContractController;
 use App\Http\Controllers\MediatorApplicationController;
 use App\Http\Controllers\NotificationController;
+use App\Http\Controllers\OperatorDetailsController;
 /*
 |--------------------------------------------------------------------------
 | API Routes
@@ -32,6 +34,9 @@ Route::group([
 ], function ($router) {
 
     Route::get('/health', [HealthController::class, 'show']);
+
+    // Запрашивает сервер сайта за всех посетителей с одного IP, поэтому без общего лимита
+    Route::get('/contacts', [ContactsController::class, 'show'])->withoutMiddleware('throttle:api');
 
     Route::group([
         'prefix' => 'auth'
@@ -172,6 +177,15 @@ Route::group([
         Route::get('/{id}/certificate', [MediatorApplicationController::class, 'certificate']);
         Route::post('/{id}/approve', [MediatorApplicationController::class, 'approve']);
         Route::post('/{id}/decline', [MediatorApplicationController::class, 'decline']);
+    });
+
+    // Данные ИП для сайта и договора присоединения — только владелец
+    Route::group([
+        'prefix' => 'operator',
+        'middleware' => ['auth:sanctum', 'owner'],
+    ], function ($router) {
+        Route::get('/', [OperatorDetailsController::class, 'show']);
+        Route::post('/', [OperatorDetailsController::class, 'update']);
     });
 
     // Отчёты — только главный администратор

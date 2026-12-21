@@ -3,7 +3,7 @@
 /**
  * Договор присоединения медиатора к платформе.
  *
- * Пока enabled = false или не заполнены данные оператора, договора на сайте нет:
+ * Данные ИП — в таблице operator_details. Пока enabled = false или их не хватает, договора на сайте нет:
  * одобрение заявки сразу даёт роль медиатора, как раньше.
  *
  * Текст — resources/views/joining_contract/ru.blade.php. После утверждения юристом любое
@@ -13,13 +13,4 @@ return [
     'enabled' => env('JOINING_CONTRACT_ENABLED', false),
 
     'version' => '1',
-
-    // ИП, от имени которого заключается договор
-    'operator' => [
-        'name' => env('JOINING_OPERATOR_NAME'),
-        'iin' => env('JOINING_OPERATOR_IIN'),
-        'city' => env('JOINING_OPERATOR_CITY'),
-        'address' => env('JOINING_OPERATOR_ADDRESS'),
-        'contacts' => env('JOINING_OPERATOR_CONTACTS'),
-    ],
 ];

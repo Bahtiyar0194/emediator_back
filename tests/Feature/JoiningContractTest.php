@@ -17,10 +17,6 @@ class JoiningContractTest extends DatabaseTestCase
         config(['joining_contract' => [
             'enabled' => true,
             'version' => '1',
-            'operator' => [
-                'name' => '«Тест», Операторов О. О.', 'iin' => '700101300007', 'city' => 'Тестоград',
-                'address' => 'ул. Тестовая, 1', 'contacts' => '+7 (700) 000-00-00',
-            ],
         ]]);
     }
 
@@ -40,7 +36,7 @@ class JoiningContractTest extends DatabaseTestCase
             'submitted_at' => now(), 'created_at' => now(), 'updated_at' => now(),
         ]);
 
-        $this->createUser(self::ADMIN, [2, 4]);
+        $this->createUser(self::ADMIN, [1, 4]);
         $this->loginAs(self::ADMIN)->postJson("/api/v1/mediator_applications/$id/approve")->assertOk();
 
         return $id;
@@ -150,6 +146,22 @@ class JoiningContractTest extends DatabaseTestCase
         $this->get("/api/v1/joining_contract/$uuid/file")->assertOk();
     }
 
+    public function test_new_operator_details_need_a_new_draft()
+    {
+        $this->createMediator();
+        $old = $this->loginAs(self::MEDIATOR)->prepare();
+
+        DB::table('operator_details')->update(['legal_address_ru' => 'г. Тестоград, ул. Новая, 1']);
+        $this->signContract($old, self::MEDIATOR)->assertStatus(422);
+        $uuid = $this->prepare();
+        $this->assertNotSame($old, $uuid);
+
+        // Подписанный договор с прежними данными остаётся в силе
+        $this->signContract($uuid, self::MEDIATOR)->assertOk();
+        DB::table('operator_details')->update(['email' => 'new@example.test']);
+        $this->getJson('/api/v1/cabinet/profile')->assertJson(['contract' => ['required' => false]]);
+    }
+
     public function test_signing_in_the_egov_app()
     {
         $this->approved();
@@ -183,7 +195,7 @@ class JoiningContractTest extends DatabaseTestCase
 
     public function test_without_operator_details_the_contract_is_off()
     {
-        config(['joining_contract.operator.iin' => null]);
+        DB::table('operator_details')->update(['iin' => '']);
         $this->approved();
 
         $this->assertTrue($this->isMediator(self::USER));

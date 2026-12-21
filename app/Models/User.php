@@ -22,13 +22,15 @@ class User extends Authenticatable
 
     public function hasRole($roleSlug): bool
     {
-        if (is_array($roleSlug)) {
-            // Проверка, есть ли хотя бы одна из ролей
-            return $this->roles()->whereIn('role_type_slug', $roleSlug)->exists();
+        $slugs = (array) $roleSlug;
+
+        // Владелец может всё, что и супер-администратор (но не наоборот)
+        if (in_array('super_admin', $slugs, true)) {
+            $slugs[] = 'owner';
         }
 
-        // Проверка одной роли
-        return $this->roles()->where('role_type_slug', $roleSlug)->exists();
+        // Есть ли хотя бы одна из ролей
+        return $this->roles()->whereIn('role_type_slug', $slugs)->exists();
     }
 
     public function hasOnlyRoles($roleSlug): bool

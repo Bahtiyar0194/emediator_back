@@ -10,7 +10,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 
 /**
- * Договор присоединения: подготовка, просмотр и подпись медиатором; администратор его только смотрит.
+ * Договор присоединения: подготовка, просмотр и подпись медиатором; главный администратор его только смотрит.
  * Подпись через приложение eGov (QR) — AuthController, она тоже приходит в saveSignature().
  */
 class JoiningContractController extends Controller
@@ -85,13 +85,13 @@ class JoiningContractController extends Controller
         }
     }
 
-    // Свой договор — медиатору, любой — администратору
+    // Свой договор — медиатору, любой — главному администратору
     private function readable($uuid): ?JoiningContract
     {
         $contract = $this->contracts->find($uuid);
         $user = auth()->user();
 
-        return $contract && ((int) $contract->user_id === (int) $user->user_id || $user->hasRole(['super_admin', 'admin']))
+        return $contract && ((int) $contract->user_id === (int) $user->user_id || $user->hasRole('super_admin'))
             ? $contract
             : null;
     }

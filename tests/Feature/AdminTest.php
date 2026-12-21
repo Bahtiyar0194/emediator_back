@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Tests\DatabaseTestCase;
 
@@ -100,5 +101,58 @@ class AdminTest extends DatabaseTestCase
             ->postJson('/api/v1/users/get', ['user' => 'Медиаторов', 'lang' => 'ru'])->assertOk();
         $this->assertStringContainsString(self::MEDIATOR['iin'], $response->getContent());
         $this->assertStringNotContainsString(self::ADMIN['iin'], $response->getContent());
+    }
+
+    public function test_user_search_and_sort_by_email_and_phone()
+    {
+        $people = [
+            [self::USER, 'Beta@example.test', '+7 (747) 123-4567'],
+            [self::SECOND, 'alpha@example.test', '87011112233'],
+            [self::STRANGER, null, null],
+            [self::ADMIN, 'gamma@other.test', '+7 (701) 999-0000'],
+        ];
+
+        foreach ($people as [$person, $email, $phone]) {
+            $this->createUser($person, $person === self::ADMIN ? [2, 4] : [4]);
+            DB::table('users')->where('iin', $person['iin'])
+                ->update(['data' => Crypt::encryptString(json_encode(['email' => $email, 'phone' => $phone]))]);
+        }
+
+        $this->loginAs(self::ADMIN);
+        $get = fn (array $query, string $page = '') => $this->postJson("/api/v1/users/get$page", $query + ['lang' => 'ru'])->assertOk();
+        $iins = fn ($response) => collect($response->json('data'))->pluck('iin')->all();
+
+        $this->assertSame([self::USER['iin']], $iins($get(['email' => 'BETA@'])));
+        $this->assertCount(2, $iins($get(['email' => 'example.test'])));
+        $this->assertSame([self::USER['iin']], $iins($get(['phone' => '+7 (747) 123-456'])));
+        $this->assertSame([self::SECOND['iin']], $iins($get(['phone' => '+7 (701) 111'])));
+        $this->assertSame([], $iins($get(['phone' => '+7 (705)'])));
+        $this->assertCount(4, $iins($get(['phone' => '+7 ('])));
+        $this->assertSame([self::ADMIN['iin']], $iins($get(['phone' => '+7 (701)', 'roles' => [2]])));
+
+        // Без почты — в конце при любом направлении
+        $order = [self::SECOND['iin'], self::USER['iin'], self::ADMIN['iin']];
+        $this->assertSame([...$order, self::STRANGER['iin']], $iins($get(['sort_key' => 'users.email'])));
+        $this->assertSame([...array_reverse($order), self::STRANGER['iin']], $iins($get(['sort_key' => 'users.email', 'sort_direction' => 'desc'])));
+        $this->assertSame([self::SECOND['iin'], self::ADMIN['iin'], self::USER['iin'], self::STRANGER['iin']], $iins($get(['sort_key' => 'users.phone'])));
+
+        $second = $get(['sort_key' => 'users.email', 'per_page' => 3], '?page=2')->assertJson(['total' => 4, 'last_page' => 2, 'current_page' => 2]);
+        $this->assertSame([self::STRANGER['iin']], $iins($second));
+        $this->assertStringContainsString('/api/v1/users/get?page=1', $second->json('prev_page_url'));
+    }
+
+    public function test_user_filter_by_role()
+    {
+        $this->createMediator(); // роли 3 и 4
+        $this->createUser(self::USER);
+        $this->createUser(self::ADMIN, [2, 4]);
+        $this->loginAs(self::ADMIN);
+
+        $found = fn (array $roles) => collect($this->postJson('/api/v1/users/get', ['roles' => $roles, 'lang' => 'ru'])
+            ->assertOk()->json('data'))->pluck('iin')->sort()->values()->all();
+
+        $this->assertSame([self::MEDIATOR['iin']], $found([3]));
+        $this->assertSame([self::MEDIATOR['iin'], self::ADMIN['iin']], $found([2, 3]));
+        $this->assertCount(3, $found([3, 4])); // медиатор с обеими ролями — один раз
     }
 }
