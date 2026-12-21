@@ -411,9 +411,8 @@ class UserController extends Controller
         }
 
         $user = User::findOrFail($request->user_id);
-        $actor = auth()->user();
+        $actor = auth()->user(); // главный администратор или владелец (middleware super_admin)
         $actorIsOwner = $actor->hasRole('owner');
-        $actorIsSuper = $actor->hasRole('super_admin'); // владелец — тоже
 
         // Роли — только существующие
         $newRoleIds = collect($new_roles)->pluck('role_type_id')->map(function ($id) {
@@ -435,21 +434,9 @@ class UserController extends Controller
             return response()->json(['roles_count' => [__('auth.owner_role_owner_only')]], 422);
         }
 
-        // Права администраторов меняет только главный администратор (super_admin):
-        // обычный администратор не может ни выдать себе или другому admin/super_admin,
-        // ни снять их, ни править карточку другого администратора
-        if (!$actorIsSuper) {
-            $editsOtherAdmin = $currentPrivileged->isNotEmpty() && (int) $user->user_id !== (int) $actor->user_id;
-
-            // Ответ 422 с полем ролей — форма покажет причину под списком ролей
-            if ($editsOtherAdmin || $currentPrivileged->all() !== $newPrivileged->all()) {
-                return response()->json(['roles_count' => [__('auth.admin_roles_super_only')]], 422);
-            }
-        }
-
         // Владелец и главный администратор не снимают эту роль сами с себя — иначе
         // управлять остальными станет некому
-        if ((int) $user->user_id === (int) $actor->user_id && $actorIsSuper) {
+        if ((int) $user->user_id === (int) $actor->user_id) {
             $ownRole = $actorIsOwner ? 'owner' : 'super_admin';
 
             if (!$newPrivileged->contains($ownRole)) {

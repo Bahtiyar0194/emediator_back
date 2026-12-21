@@ -29,9 +29,10 @@ class AdminTest extends DatabaseTestCase
             ['get', 'mediator_applications'], ['get', 'mediator_applications/pending-count'],
             ['get', 'mediator_applications/1/certificate'], ['post', 'mediator_applications/1/approve'], ['post', 'mediator_applications/1/decline'],
             ['get', "billing/user/$mediator->user_id"], ['post', 'billing/add'],
+            ['post', 'users/update'],
         ];
 
-        // Обычный администратор: страницы и подписи закрыты, список пользователей остался
+        // Обычный администратор: страницы, подписи и правка пользователей закрыты, просмотр остался
         $this->createUser(self::ADMIN, [2, 4]);
         $this->loginAs(self::ADMIN);
 
@@ -40,6 +41,7 @@ class AdminTest extends DatabaseTestCase
         }
 
         $this->postJson('/api/v1/users/get', ['lang' => 'ru'])->assertOk();
+        $this->postJson("/api/v1/users/get/$mediator->user_id", ['lang' => 'ru'])->assertOk();
 
         DB::table('users_roles')->insert(['user_id' => $this->userId(self::ADMIN), 'role_type_id' => 1]);
 
