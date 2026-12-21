@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\User;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
@@ -182,6 +183,22 @@ class MediatorApplicationTest extends DatabaseTestCase
 
         $this->assertSame(0, DB::table('mediators')->count());
         $this->assertNotSame($id, $this->loginAs(self::USER)->submit()->assertOk()->json('id'));
+    }
+
+    public function test_removed_mediator_returns_by_application()
+    {
+        $mediator = $this->createMediator();
+        $record = DB::table('mediators')->value('id');
+        DB::table('users_roles')->where('user_id', $mediator->user_id)->where('role_type_id', 3)->delete();
+        DB::table('mediators')->update(['status_type_id' => 2]);
+
+        $id = $this->loginAs(self::MEDIATOR)->submit()->assertOk()->json('id');
+        $this->admin()->postJson("/api/v1/mediator_applications/$id/approve")->assertOk();
+
+        $this->assertEquals([$record, 1, '1001'], [
+            DB::table('mediators')->value('id'), DB::table('mediators')->value('status_type_id'), DB::table('mediators')->value('cert_num'),
+        ]);
+        $this->assertTrue(User::find($mediator->user_id)->hasRole('mediator'));
     }
 
     public function test_withdrawal_removes_the_application_and_the_scan()

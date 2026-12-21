@@ -15,11 +15,11 @@ use DB;
 use Validator;
 
 use App\Services\LocationService;
+use App\Services\MediatorApplications;
 
 class UserController extends Controller
 {
     // Статус записи медиатора: действующий / снятый (не предлагается для новых соглашений)
-    const STATUS_ACTIVE = 1;
     const STATUS_DISABLED = 2;
 
     public function __construct(LocationService $locationService){
@@ -400,6 +400,10 @@ class UserController extends Controller
             }
         }
 
+        // Медиатор ли человек — по выбранным ролям, а не по отдельному флажку формы
+        $mediatorIsSelected = in_array(MediatorApplications::ROLE_MEDIATOR, array_map('intval', array_column($new_roles, 'role_type_id')), true);
+        $request->merge(['mediator_is_selected' => $mediatorIsSelected]);
+
         if(count($new_roles) === 0){
             $rules["roles_count"] = 'required';
         }
@@ -434,6 +438,11 @@ class UserController extends Controller
             return response()->json(['roles_count' => [__('auth.owner_role_owner_only')]], 422);
         }
 
+        // Роль медиатора даёт только одобренная заявка (MediatorApplications), здесь её можно лишь снять
+        if ($mediatorIsSelected && !$user->hasRole('mediator')) {
+            return response()->json(['roles_count' => [__('mediator.role_by_application')]], 422);
+        }
+
         // Владелец и главный администратор не снимают эту роль сами с себя — иначе
         // управлять остальными станет некому
         if ((int) $user->user_id === (int) $actor->user_id) {
@@ -450,8 +459,6 @@ class UserController extends Controller
         $user->data = Crypt::encryptString(json_encode($request['data']));
         $user->save();
 
-        $wasMediator = $user->hasRole('mediator');
-
         UserRole::where('user_id', $user->user_id)
         ->delete();
 
@@ -462,7 +469,7 @@ class UserController extends Controller
             $user_role->save();
         }
 
-        // Новый медиатор получает стартовые подписи (один раз; администраторам не нужны)
+        // Медиатор, с которого сняли роль администратора, получает стартовые подписи (один раз)
         $balance = app(\App\Services\SignatureBalance::class);
 
         if ($balance->isPayer($user->fresh())) {
@@ -475,20 +482,14 @@ class UserController extends Controller
         // документам и отчётам, а в списке выбора отключённых нет
         $mediators = Mediator::where('user_id', $user->user_id)->orderBy('id')->get();
 
-        if($request->mediator_is_selected === true){
+        if ($mediatorIsSelected) {
             $mediator = $mediators->shift() ?? new Mediator();
             $mediator->user_id = $user->user_id;
             $mediator->association_name_short = $request['mediator']['association_name_short'];
             $mediator->association_name_full = $request['mediator']['association_name_full'];
             $mediator->cert_num = $request['mediator']['cert_num'];
             $mediator->cert_date = $request['mediator']['cert_date'];
-
-            // Роль вернули — снова доступен для выбора. У действующего медиатора статус не трогаем
-            if (!$wasMediator) {
-                $mediator->status_type_id = self::STATUS_ACTIVE;
-            }
-
-            $mediator->save();
+            $mediator->save(); // статус в реестре не трогаем
         } elseif ($mediator = $mediators->shift()) {
             $mediator->status_type_id = self::STATUS_DISABLED;
             $mediator->save();

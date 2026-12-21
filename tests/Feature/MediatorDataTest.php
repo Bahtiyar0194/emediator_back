@@ -35,7 +35,7 @@ class MediatorDataTest extends DatabaseTestCase
     }
 
     // Администратор сохраняет карточку медиатора: с ролью медиатора или без неё
-    private function saveCard(bool $isMediator, string $certNum = '777'): void
+    private function saveCard(bool $isMediator, string $certNum = '777', int $status = 200): void
     {
         if (!$this->userId(self::ADMIN)) {
             $this->createUser(self::ADMIN, [1, 4]);
@@ -58,7 +58,7 @@ class MediatorDataTest extends DatabaseTestCase
                 'cert_num' => $certNum,
                 'cert_date' => '2024-01-15',
             ],
-        ])->assertOk();
+        ])->assertStatus($status);
     }
 
     private function record()
@@ -106,9 +106,10 @@ class MediatorDataTest extends DatabaseTestCase
         $report = $this->loginAs(self::ADMIN)->getJson('/api/v1/reports/mediators?month=2026-06')->assertOk();
         $this->assertSame([false], array_column($report->json('mediators'), 'in_registry'));
 
-        // Роль вернули — та же запись, снова доступна
-        $this->saveCard(true);
-        $this->assertSame([$id, 1], [$this->record()->id, (int) $this->record()->status_type_id]);
+        // Вернуть роль из карточки нельзя — только новой заявкой
+        $this->saveCard(true, '888', 422);
+        $this->assertSame([$id, 2, '777'], [$this->record()->id, (int) $this->record()->status_type_id, $this->record()->cert_num]);
+        $this->assertFalse(DB::table('users_roles')->where('user_id', $this->userId(self::MEDIATOR))->where('role_type_id', 3)->exists());
     }
 
     public function test_removed_mediator_without_agreements_is_not_in_the_report()
