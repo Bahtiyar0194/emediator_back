@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Language;
 use App\Models\User;
 use App\Services\ErrorAlerts;
+use App\Services\JoiningContractNotices;
 use App\Services\JoiningContracts;
 use App\Services\LocationService;
 use App\Services\MediatorApplications;
@@ -45,6 +46,8 @@ class CabinetController extends Controller
             'mediator' => $this->applications->mediator($user),
             'application' => $this->applications->latest($user->user_id),
             'contract' => $contracts->forProfile($user),
+            // Срок подписания для действующего медиатора: ['due', 'overdue'] или null
+            'contract_notice' => app(JoiningContractNotices::class)->forUser($user),
             'contract_enabled' => JoiningContracts::enabled(),
             'has_certificate' => (bool) $this->applications->currentCertificate($user->user_id),
             'languages' => MediatorApplications::LANGUAGES,

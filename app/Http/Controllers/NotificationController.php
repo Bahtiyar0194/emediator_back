@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Language;
+use App\Services\JoiningContractNotices;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -21,8 +22,11 @@ class NotificationController extends Controller
         $langId = Language::where('lang_tag', $request->query('lang'))->value('lang_id')
             ?? Language::where('lang_tag', 'ru')->value('lang_id');
 
+        $contract = app(JoiningContractNotices::class)->forUser(auth()->user());
+
         $items = DB::table('user_notifications as n')
-            ->join('agreements as a', 'a.agreement_id', '=', 'n.agreement_id')
+            // Уведомления о договоре присоединения — без соглашения
+            ->leftJoin('agreements as a', 'a.agreement_id', '=', 'n.agreement_id')
             ->leftJoin('custom_agreement_templates as t', 't.template_id', '=', 'a.custom_template_id')
             ->leftJoin('types_of_agreements_lang as tl', function ($join) use ($langId) {
                 $join->on('tl.agreement_type_id', '=', 'a.agreement_type_id')->where('tl.lang_id', '=', $langId);
@@ -40,6 +44,8 @@ class NotificationController extends Controller
                 'type' => $row->type,
                 'document' => $row->document,
                 'uuid' => $row->uuid,
+                // До какого числа подписать договор присоединения (null — уже подписан)
+                'due' => $row->uuid ? null : ($contract['due'] ?? null),
                 'title' => $row->template_name ?: $row->agreement_type_name,
                 'actor' => trim(($row->last_name ?? '') . ' ' . ($row->first_name ?? '')) ?: null,
                 'read' => $row->read_at !== null,

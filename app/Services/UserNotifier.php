@@ -71,6 +71,20 @@ class UserNotifier
         });
     }
 
+    // Договор присоединения: contract_notice — подпишите, contract_reminder — срок близко,
+    // contract_overdue — срок прошёл. Когда — решает JoiningContractNotices
+    public function joiningContract(int $userId, string $type): void
+    {
+        $this->insert([['user_id' => $userId, 'type' => $type, 'created_at' => now()]]);
+    }
+
+    // Договор подписан — уведомления о нём прочитаны
+    public function markJoiningContractRead(int $userId): void
+    {
+        DB::table('user_notifications')->where('user_id', $userId)->whereNull('agreement_id')
+            ->whereNull('read_at')->update(['read_at' => now()]);
+    }
+
     // Человек открыл документ — его уведомления по нему прочитаны
     public function markAgreementRead(int $userId, int $agreementId): void
     {

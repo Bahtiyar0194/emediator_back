@@ -42,6 +42,7 @@ use App\Services\LocationService;
 use App\Services\AgreementService;
 use App\Services\ErrorAlerts;
 use App\Services\UserNotifier;
+use App\Services\JoiningContractNotices;
 use App\Support\PointHtml;
 use App\Support\DocumentFiles;
 use App\Exceptions\SigexException;
@@ -125,6 +126,12 @@ class AgreementController extends Controller
         ->orderBy('users.last_name')
         ->orderBy('users.first_name')
         ->get();
+
+        // Не подписал в срок договор присоединения: новое соглашение с ним не создать (mediatorRules)
+        $overdue = app(JoiningContractNotices::class)->overdueIds();
+        $mediators->each(function ($mediator) use ($overdue) {
+            $mediator->on_hold = in_array((int) $mediator->user_id, $overdue, true);
+        });
 
         // Типовые пункты соглашения на всех языках: язык соглашения выбирается в форме
         $typical_points = $this->agreementService->get_agreement_typical_points_by_lang();
@@ -799,7 +806,7 @@ class AgreementController extends Controller
         elseif($request->step === 2){
 
             $rules = [
-                'mediator_id' => $this->mediatorRules($signed_contract, $request['agreement_parties'] ?? []),
+                'mediator_id' => $this->mediatorRules($signed_contract, $request['agreement_parties'] ?? [], $editable_agreement ?? null),
                 'step' => 'required|numeric',
             ];
 
@@ -847,7 +854,7 @@ class AgreementController extends Controller
             // который сохраняет данные, и прийти он может в обход шагов 1 и 3
             $rules = array_merge($this->partiesRules($request, $signed_contract), $signed_contract ? [] : $this->contractRules(), [
                 // Медиатор проверяется и здесь: финальный запрос — единственный, который сохраняет данные
-                'mediator_id' => $this->mediatorRules($signed_contract, $request['agreement_parties'] ?? []),
+                'mediator_id' => $this->mediatorRules($signed_contract, $request['agreement_parties'] ?? [], $editable_agreement ?? null),
                 'agreement_type_id' => 'required|numeric',
                 'agreement_lang' => 'nullable|in:' . implode(',', array_keys(\App\Services\AgreementService::DOCUMENT_LANG_IDS)),
                 'custom_template.name' => "nullable|required_if:custom_template.save,true|string|max:255",
@@ -1460,13 +1467,14 @@ class AgreementController extends Controller
      * Правила для mediator_id: выбран активный медиатор из реестра.
      * Если договор уже подписан, медиатор в нём зафиксирован (совпадение проверяется
      * в начале save()) — его допускаем, даже если с тех пор он заблокирован.
+     * С просрочившим договор присоединения новых соглашений нет, начатые можно закончить.
      */
-    private function mediatorRules($signed_contract, $parties = [])
+    private function mediatorRules($signed_contract, $parties = [], $editable_agreement = null)
     {
         return [
             'required',
             'integer',
-            function ($attribute, $value, $fail) use ($signed_contract, $parties) {
+            function ($attribute, $value, $fail) use ($signed_contract, $parties, $editable_agreement) {
                 // Медиатор не может быть стороной соглашения или представителем стороны
                 // Ключи-ИИН PHP хранит как числа — приводим обратно к строкам
                 $iins = array_map('strval', array_keys($this->partyIins($parties)));
@@ -1490,6 +1498,13 @@ class AgreementController extends Controller
 
                 if (!$this->activeMediators()->where('mediators.user_id', $value)->exists()) {
                     $fail(__('agreement.mediator_unavailable'));
+                    return;
+                }
+
+                if (in_array((int) $value, app(JoiningContractNotices::class)->overdueIds(), true)
+                    && !($editable_agreement && AgreementParty::where('agreement_id', $editable_agreement->agreement_id)
+                        ->where('is_mediator', 1)->where('user_id', $value)->exists())) {
+                    $fail(__((int) $value === (int) auth()->id() ? 'agreement.joining_contract_overdue' : 'agreement.mediator_on_hold'));
                 }
             },
         ];

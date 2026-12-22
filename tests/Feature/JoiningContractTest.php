@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
@@ -144,6 +145,124 @@ class JoiningContractTest extends DatabaseTestCase
         $this->signContract($this->prepare(), self::MEDIATOR)->assertOk();
         $this->assertSame(['1', '2'], DB::table('joining_contracts')->orderBy('id')->pluck('version')->all());
         $this->get("/api/v1/joining_contract/$uuid/file")->assertOk();
+    }
+
+    private function notificationTypes(): array
+    {
+        return DB::table('user_notifications')->where('user_id', $this->userId(self::MEDIATOR))->orderBy('id')->pluck('type')->all();
+    }
+
+    private function runNotices(string $time): void
+    {
+        Carbon::setTestNow($time);
+        $this->artisan('joining-contract:notify')->assertExitCode(0);
+    }
+
+    public function test_existing_mediator_is_reminded_until_the_contract_is_signed()
+    {
+        $this->createMediator();
+        $this->createUser(self::USER);
+
+        $this->loginAs(self::MEDIATOR)->getJson('/api/v1/auth/me')->assertJson(['joining_contract' => null]);
+
+        $this->runNotices('2026-06-15 12:00:00');
+        $this->runNotices('2026-06-15 13:00:00');
+        $this->runNotices('2026-07-07 12:00:00');
+        $this->assertSame(['contract_notice'], $this->notificationTypes());
+        $this->assertSame(1, DB::table('user_notifications')->count()); // не медиаторам — ничего
+
+        $this->loginAs(self::MEDIATOR)->getJson('/api/v1/auth/me')->assertJson(['joining_contract' => ['due' => '2026-07-15', 'overdue' => false]]);
+        $this->loginAs(self::MEDIATOR)->getJson('/api/v1/cabinet/profile')->assertJson(['contract_notice' => ['due' => '2026-07-15', 'overdue' => false]]);
+        $this->getJson('/api/v1/notifications?lang=ru')->assertJson([
+            'unread' => 1, 'items' => [['type' => 'contract_notice', 'uuid' => null, 'due' => '2026-07-15']],
+        ]);
+
+        $this->runNotices('2026-07-08 00:30:00');
+        $this->runNotices('2026-07-13 23:00:00');
+        $this->assertSame(['contract_notice', 'contract_reminder'], $this->notificationTypes());
+        $this->runNotices('2026-07-14 09:00:00');
+        $this->runNotices('2026-07-15 23:30:00'); // последний день — ещё не просрочено
+        $this->assertSame(['contract_notice', 'contract_reminder', 'contract_reminder'], $this->notificationTypes());
+        $this->runNotices('2026-07-16 00:30:00');
+        $this->runNotices('2026-08-20 00:30:00');
+        $this->assertSame(['contract_notice', 'contract_reminder', 'contract_reminder', 'contract_overdue'], $this->notificationTypes());
+
+        $this->signContract($this->prepare(), self::MEDIATOR)->assertOk();
+        $this->loginAs(self::MEDIATOR)->getJson('/api/v1/auth/me')->assertJson(['joining_contract' => null]);
+        $this->getJson('/api/v1/notifications?lang=ru')->assertJson(['unread' => 0]);
+
+        // Новая редакция — новый срок
+        config(['joining_contract.version' => '2']);
+        $this->runNotices('2026-08-21 12:00:00');
+        $this->loginAs(self::MEDIATOR)->getJson('/api/v1/auth/me')->assertJson(['joining_contract' => ['due' => '2026-09-20', 'overdue' => false]]);
+    }
+
+    public function test_after_the_deadline_only_new_agreements_are_closed()
+    {
+        $id = $this->createMediator()->user_id;
+        $this->createUser(self::USER);
+        $this->runNotices('2026-06-15 12:00:00');
+
+        $uuid = $this->loginAs(self::USER)->postJson('/api/v1/agreement/save', $this->form($id))->assertOk()->json('uuid');
+        Carbon::setTestNow('2026-07-16 12:00:00');
+
+        // Новое — нельзя: другому человеку без подробностей, самому медиатору — что сделать
+        $this->postJson('/api/v1/agreement/save', $this->form($id))->assertStatus(422)
+            ->assertJson(['mediator_id' => [__('agreement.mediator_on_hold')]]);
+        $this->assertTrue($this->getJson('/api/v1/agreement/get_attributes?lang=ru')->assertOk()->json('mediators.0.on_hold'));
+        $this->loginAs(self::MEDIATOR)->postJson('/api/v1/agreement/save', $this->form($id))->assertStatus(422)
+            ->assertJson(['mediator_id' => [__('agreement.joining_contract_overdue')]]);
+
+        // Начатое можно изменить и подписать
+        $this->loginAs(self::USER)->postJson('/api/v1/agreement/save', ['uuid' => $uuid] + $this->form($id))->assertOk();
+
+        foreach ([self::USER, self::SECOND, self::MEDIATOR] as $person) {
+            $this->sign($uuid, 'agreement', $person)->assertOk();
+        }
+
+        $this->loginAs(self::MEDIATOR)->signContract($this->prepare(), self::MEDIATOR)->assertOk();
+        $this->loginAs(self::USER)->postJson('/api/v1/agreement/save', $this->form($id))->assertOk();
+    }
+
+    public function test_unsigned_mediators_are_visible_to_the_super_admin()
+    {
+        $id = $this->createMediator()->user_id;
+        $this->createUser(self::ADMIN, [2, 4]);
+        $this->runNotices('2026-06-15 12:00:00');
+        $found = fn (string $filter) => $this->postJson('/api/v1/users/get', ['lang' => 'ru', 'joining_contract' => $filter])->assertOk()->json('total');
+
+        // Обычный администратор фильтра не видит, и на сервере он не действует
+        $this->loginAs(self::ADMIN)->postJson('/api/v1/users/get_user_attributes', ['lang' => 'ru'])->assertJson(['joining_contract' => false]);
+        $this->assertSame(2, $found('unsigned'));
+        $this->assertNull($this->postJson("/api/v1/users/get/$id", ['lang' => 'ru'])->json('joining_contract'));
+
+        DB::table('users_roles')->insert(['user_id' => $this->userId(self::ADMIN), 'role_type_id' => 1]);
+        $this->postJson('/api/v1/users/get_user_attributes', ['lang' => 'ru'])->assertJson(['joining_contract' => true]);
+        $this->assertSame([1, 0], [$found('unsigned'), $found('overdue')]);
+        Carbon::setTestNow('2026-07-16 12:00:00');
+        $this->assertSame([1, 1], [$found('unsigned'), $found('overdue')]);
+        $this->postJson("/api/v1/users/get/$id", ['lang' => 'ru'])
+            ->assertJson(['joining_contract' => ['required' => true, 'signed' => null, 'notice' => ['due' => '2026-07-15', 'overdue' => true]]]);
+    }
+
+    public function test_the_operator_does_not_sign_a_contract_with_themselves()
+    {
+        $this->createMediator();
+        DB::table('operator_details')->update(['iin' => self::MEDIATOR['iin']]);
+        $this->runNotices('2026-06-15 12:00:00');
+
+        $this->assertSame([], $this->notificationTypes());
+        $this->assertNull($this->loginAs(self::MEDIATOR)->getJson('/api/v1/cabinet/profile')->assertOk()->json('contract'));
+    }
+
+    public function test_nobody_is_notified_while_the_contract_is_off()
+    {
+        $this->createMediator();
+        config(['joining_contract.enabled' => false]);
+        $this->runNotices('2026-06-15 12:00:00');
+
+        $this->assertSame(0, DB::table('user_notifications')->count());
+        $this->loginAs(self::MEDIATOR)->getJson('/api/v1/auth/me')->assertJson(['joining_contract' => null]);
     }
 
     public function test_new_operator_details_need_a_new_draft()

@@ -6,6 +6,7 @@ use App\Models\JoiningContract;
 use App\Models\Mediator;
 use App\Models\OperatorDetails;
 use App\Models\User;
+use App\Models\UserRole;
 use App\Support\DocumentFiles;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
@@ -77,8 +78,19 @@ class JoiningContracts
             return true;
         }
 
-        return self::enabled() && $user->hasRole('mediator') && !JoiningContract::where('user_id', $user->user_id)
-            ->where('version', config('joining_contract.version'))->whereNotNull('signed_at')->exists();
+        return self::enabled() && $this->unsignedMediators()->where('user_id', $user->user_id)->exists();
+    }
+
+    /**
+     * Действующие медиаторы без договора текущей редакции. Самому оператору (ИП) подписывать
+     * договор с собой не нужно.
+     */
+    public function unsignedMediators()
+    {
+        return User::whereIn('user_id', UserRole::where('role_type_id', MediatorApplications::ROLE_MEDIATOR)->select('user_id'))
+            ->whereNotIn('user_id', JoiningContract::where('version', config('joining_contract.version'))
+                ->whereNotNull('signed_at')->select('user_id'))
+            ->where('iin', '<>', self::operator()['iin'] ?? '');
     }
 
     /**
@@ -193,6 +205,7 @@ class JoiningContracts
             DocumentFiles::put(DocumentFiles::JOINING, 'signed', $uuid, $this->pdf($contract, $sign));
 
             $this->applications->completeAfterContract($user->user_id);
+            app(UserNotifier::class)->markJoiningContractRead($user->user_id);
 
             return null;
         });

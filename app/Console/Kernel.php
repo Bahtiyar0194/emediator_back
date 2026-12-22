@@ -23,6 +23,9 @@ class Kernel extends ConsoleKernel
         // Напоминание медиатору: документ ждёт его подписи больше суток
         $schedule->command('notifications:mediator-reminders')->hourly()->withoutOverlapping();
 
+        // Договор присоединения: уведомления действующим медиаторам и напоминания о сроке
+        $schedule->command('joining-contract:notify')->hourly()->withoutOverlapping();
+
         // Сайт, API и диск в порядке — отметка на healthchecks.io (scripts/MONITORING.md)
         $schedule->command('monitor:site')->everyFiveMinutes()->withoutOverlapping(10)
             ->when(function () {

@@ -469,6 +469,8 @@ class AuthController extends Controller
         }
 
         $user->roles = $roles;
+        // Плашка в кабинете: договор присоединения не подписан, срок идёт
+        $user->joining_contract = app(\App\Services\JoiningContractNotices::class)->forUser($user);
 
         return response()->json($user, 200);
     }

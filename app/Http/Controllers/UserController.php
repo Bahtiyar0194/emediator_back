@@ -14,6 +14,8 @@ use Illuminate\Pagination\LengthAwarePaginator;
 use DB;
 use Validator;
 
+use App\Services\JoiningContractNotices;
+use App\Services\JoiningContracts;
 use App\Services\LocationService;
 use App\Services\MediatorApplications;
 
@@ -62,6 +64,8 @@ class UserController extends Controller
         $attributes->user_statuses = $statuses;
         $attributes->user_roles = $rolesList;
         $attributes->locations = $locations;
+        // Показывать ли фильтр по договору присоединения
+        $attributes->joining_contract = $this->canSeeJoiningContracts();
 
         // Возвращаем данные в JSON-формате
         return response()->json($attributes, 200);
@@ -213,6 +217,13 @@ class UserController extends Controller
         if (!empty($roles_id)) {
             // Подзапрос, а не join: человек с несколькими выбранными ролями — одна строка
             $users->whereIn('users.user_id', UserRole::whereIn('role_type_id', (array) $roles_id)->select('user_id'));
+        }
+
+        // Договор присоединения: не подписан (unsigned) или просрочен (overdue) — только главному администратору и владельцу
+        if ($this->canSeeJoiningContracts() && $request->joining_contract === 'unsigned') {
+            $users->whereIn('users.user_id', app(JoiningContracts::class)->unsignedMediators()->select('user_id'));
+        } elseif ($this->canSeeJoiningContracts() && $request->joining_contract === 'overdue') {
+            $users->whereIn('users.user_id', app(JoiningContractNotices::class)->overdueIds());
         }
 
         // Фильтрация по дате создания
@@ -369,7 +380,22 @@ class UserController extends Controller
             $user->data = json_decode(Crypt::decryptString($user->data));
         }
 
+        // Договор присоединения медиатора: подписан или до какого числа его ждём
+        if ($this->canSeeJoiningContracts() && $user->hasRole('mediator')) {
+            $contracts = app(JoiningContracts::class);
+            $user->joining_contract = [
+                'required' => $contracts->isRequired($user),
+                'signed' => $contracts->format($contracts->latestSigned([$user->user_id])->first()),
+                'notice' => app(JoiningContractNotices::class)->forUser($user),
+            ];
+        }
+
         return response()->json($user, 200);
+    }
+
+    private function canSeeJoiningContracts(): bool
+    {
+        return JoiningContracts::enabled() && auth()->user()->hasRole('super_admin');
     }
 
     public function update_user(Request $request)
