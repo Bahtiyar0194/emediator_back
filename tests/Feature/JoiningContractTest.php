@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Support\BilingualText;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
@@ -263,6 +264,16 @@ class JoiningContractTest extends DatabaseTestCase
 
         $this->assertSame(0, DB::table('user_notifications')->count());
         $this->loginAs(self::MEDIATOR)->getJson('/api/v1/auth/me')->assertJson(['joining_contract' => null]);
+    }
+
+    // Казахский и русский тексты — абзац напротив абзаца; разошлись по структуре — PDF не собирается
+    public function test_both_texts_go_side_by_side()
+    {
+        $rows = BilingualText::rows('<h2>1. Бөлім</h2><p>1.1. Мәтін</p><ul><li>а</li><li>б</li></ul>', '<h2>1. Раздел</h2><p>1.1. Текст</p><ul><li>а</li><li>б</li></ul>');
+        $this->assertSame([['<h2>1. Бөлім</h2><p>1.1. Мәтін</p>', '<h2>1. Раздел</h2><p>1.1. Текст</p>'], ['<ul><li>а</li></ul>', '<ul><li>а</li></ul>'], ['<ul><li>б</li></ul>', '<ul><li>б</li></ul>']], $rows);
+
+        $this->expectException(\RuntimeException::class);
+        BilingualText::rows('<p>1.1.</p><ul><li>а</li></ul>', '<p>1.1.</p><ul><li>а</li><li>б</li></ul>');
     }
 
     public function test_new_operator_details_need_a_new_draft()

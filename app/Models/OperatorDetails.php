@@ -56,6 +56,8 @@ class OperatorDetails extends Model
             'iin' => $this->iin,
             'city' => $this->city_ru,
             'address' => $this->legal_address_ru,
+            'city_kk' => $this->city_kk,
+            'address_kk' => $this->legal_address_kk,
             'contacts' => $this->phone && $this->email ? $this->phoneFormat() . ', ' . $this->email : null,
         ];
 

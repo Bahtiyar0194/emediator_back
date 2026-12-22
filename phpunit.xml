@@ -17,6 +17,8 @@
     <!-- <server name="DB_CONNECTION" value="sqlite"/> -->
     <!-- <server name="DB_DATABASE" value=":memory:"/> -->
     <server name="MAIL_MAILER" value="array"/>
+    <!-- Договор присоединения в тестах выключен, даже если локально его включили; JoiningContractTest включает сам -->
+    <server name="JOINING_CONTRACT_ENABLED" value="false" force="true"/>
     <server name="QUEUE_CONNECTION" value="sync"/>
     <server name="SESSION_DRIVER" value="array"/>
     <server name="TELESCOPE_ENABLED" value="false"/>

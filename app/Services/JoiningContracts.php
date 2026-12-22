@@ -7,6 +7,7 @@ use App\Models\Mediator;
 use App\Models\OperatorDetails;
 use App\Models\User;
 use App\Models\UserRole;
+use App\Support\BilingualText;
 use App\Support\DocumentFiles;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
@@ -20,7 +21,9 @@ use Illuminate\Support\Str;
  */
 class JoiningContracts
 {
-    const VIEW = 'joining_contract.ru';
+    // Один PDF: казахский и русский тексты в две колонки, медиатор подписывает оба сразу
+    const VIEW = 'joining_contract.document';
+    const PARTS = ['joining_contract.document', 'joining_contract.text_ru', 'joining_contract.text_kk'];
 
     private $applications;
     private $sigex;
@@ -236,24 +239,30 @@ class JoiningContracts
             'phone' => $source['phone'] ?? null,
             'email' => $source['email'] ?? null,
             'operator' => self::operator(),
-            'text' => sha1_file(view()->getFinder()->find(self::VIEW)),
+            // Изменился любой из текстов — черновик собирается заново
+            'text' => sha1(implode('', array_map(fn ($view) => sha1_file(view()->getFinder()->find($view)), self::PARTS))),
         ];
     }
 
     private function pdf(JoiningContract $contract, ?array $sign = null): string
     {
-        $pdf = Pdf::loadView(self::VIEW, [
+        $vars = [
             'contract' => $contract,
             'data' => json_decode(Crypt::decryptString($contract->data)),
             'sign' => $sign ? (object) $sign : null,
-        ])
+        ];
+
+        // Казахский слева, русский справа: абзац напротив абзаца
+        $rows = BilingualText::rows(view('joining_contract.text_kk', $vars)->render(), view('joining_contract.text_ru', $vars)->render());
+
+        $pdf = Pdf::loadView(self::VIEW, $vars + ['rows' => $rows])
             ->setOption('title', $contract->uuid . '.pdf')
             ->setOption('author', 'EMediator.kz');
 
         $pdf->render();
 
         $pdf->getDomPDF()->getCanvas()->page_script(function ($page, $count, $canvas, $fonts) {
-            $text = "Страница $page/$count";
+            $text = "$page / $count";
             $font = $fonts->getFont('Roboto', 'normal');
             $x = $canvas->get_width() - $fonts->getTextWidth($text, $font, 10) - 40;
             $canvas->text($x, $canvas->get_height() - 34, $text, $font, 10, [0.5, 0.5, 0.5]);
