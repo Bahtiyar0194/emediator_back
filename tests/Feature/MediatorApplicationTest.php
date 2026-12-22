@@ -94,7 +94,7 @@ class MediatorApplicationTest extends DatabaseTestCase
 
         $userId = $this->userId(self::USER);
         $this->assertSame(1, DB::table('users_roles')->where(['user_id' => $userId, 'role_type_id' => 3])->count());
-        $this->assertSame(3, (int) DB::table('signature_transactions')->where('user_id', $userId)->sum('amount'));
+        $this->assertSame(\App\Services\SignatureBalance::WELCOME, (int) DB::table('signature_transactions')->where('user_id', $userId)->sum('amount'));
 
         $profile = $this->loginAs(self::USER)->getJson('/api/v1/cabinet/profile')->assertOk();
         $this->assertSame('1001', $profile->json('mediator.cert_num'));

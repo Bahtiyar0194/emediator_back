@@ -21,7 +21,7 @@ use Illuminate\Support\Facades\DB;
  */
 class SignatureBalance
 {
-    const WELCOME = 3;
+    const WELCOME = 5;
     const STATUS_SIGNED = 13;
 
     // Начисления, которые делает администратор вручную

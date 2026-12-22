@@ -88,7 +88,7 @@ class JoiningContractTest extends DatabaseTestCase
 
         $this->assertTrue($this->isMediator(self::USER));
         $this->assertSame('1001', DB::table('mediators')->value('cert_num'));
-        $this->assertSame(3, (int) DB::table('signature_transactions')->sum('amount'));
+        $this->assertSame(\App\Services\SignatureBalance::WELCOME, (int) DB::table('signature_transactions')->sum('amount'));
 
         $profile = $this->getJson('/api/v1/cabinet/profile')->assertJson([
             'application' => ['status' => 'approved'], 'contract' => ['required' => false, 'signed' => ['uuid' => $uuid, 'version' => '1']],
