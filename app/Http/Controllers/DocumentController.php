@@ -145,7 +145,7 @@ class DocumentController extends Controller
             }
         }
 
-        // Вариант 1: вошедший пользователь — администратор или участник документа
+        // Вариант 1: вошедший пользователь — участник документа или владелец
         if ($authUser) {
             if ($this->userHasAccess($authUser, $type, $document)) {
                 return null;
@@ -224,6 +224,11 @@ class DocumentController extends Controller
 
     private function userHasAccess($authUser, $type, $document)
     {
+        // Владелец открывает любые документы
+        if ($authUser->hasRole('owner')) {
+            return true;
+        }
+
         if ($type === 'agreement') {
             $isParty = AgreementParty::where('agreement_id', $document->agreement_id)
                 ->where(function ($query) use ($authUser) {

@@ -369,12 +369,13 @@ class AgreementController extends Controller
         // Стороны в строке списка — по ним соглашения и отличают друг от друга
         $parties = $this->listPartiesByUuid(collect($paginator->items())->pluck('uuid'));
 
-        // Главный администратор видит чужие соглашения в списке, но открыть может только те, где он участник
-        $openable = $this->participantUuids(collect($paginator->items())->pluck('uuid'), $auth_user->user_id);
+        // Супер-администратор видит чужие соглашения в списке, но открыть может только те, где он участник; владелец — любые
+        $openAll = $auth_user->hasRole('owner');
+        $openable = $openAll ? [] : $this->participantUuids(collect($paginator->items())->pluck('uuid'), $auth_user->user_id);
 
-        $paginator->getCollection()->transform(function ($row) use ($parties, $openable) {
+        $paginator->getCollection()->transform(function ($row) use ($parties, $openable, $openAll) {
             $row->parties = $parties[$row->uuid] ?? [];
-            $row->can_open = isset($openable[$row->uuid]);
+            $row->can_open = $openAll || isset($openable[$row->uuid]);
             return $row;
         });
 
@@ -633,7 +634,7 @@ class AgreementController extends Controller
         ->distinct()
         ->firstOrFail();
 
-        // Только участники соглашения или договора, инициатор и администраторы
+        // Только участники соглашения или договора, инициатор и владелец
         if (!$this->canAccessAgreement(auth()->user(), $agreement)) {
             return response()->json(['message' => __('agreement.access_denied')], 403);
         }
@@ -1944,17 +1945,21 @@ class AgreementController extends Controller
             ?? Language::where('lang_tag', '=', 'ru')->first();
     }
 
-    // Чужие соглашения в списке видит только главный администратор; открыть их не может никто (договор присоединения, раздел 9)
+    // Чужие соглашения в списке видят супер-администратор и владелец; открыть их может только владелец
     private function isSuperAdmin($user)
     {
         return $user && $user->hasRole('super_admin');
     }
 
-    // Открыть соглашение: инициатор, сторона или представитель стороны соглашения или договора
+    // Открыть соглашение: инициатор, сторона или представитель стороны соглашения или договора; владелец — любое
     private function canAccessAgreement($user, $agreement)
     {
         if (!$user) {
             return false;
+        }
+
+        if ($user->hasRole('owner')) {
+            return true;
         }
 
         if ((int) $agreement->initiator_id === (int) $user->user_id) {

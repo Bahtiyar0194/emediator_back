@@ -62,9 +62,9 @@ class DocumentAccessTest extends DatabaseTestCase
             ->assertStatus(403)->assertJson(['code' => 4901]);
     }
 
-    // Чужие документы (договор присоединения, раздел 9): обычный администратор их не видит,
-    // главный видит в списке, но открыть документ и скачать файлы не может ни один из них
-    public function test_admins_cannot_open_other_peoples_documents()
+    // Чужие документы: обычный администратор их не видит, супер-администратор видит в списке,
+    // но открыть документ и скачать файлы не может; владелец открывает любые
+    public function test_only_the_owner_opens_other_peoples_documents()
     {
         $this->createUser(self::ADMIN, [2, 4]);
         $this->loginAs(self::ADMIN);
@@ -93,9 +93,22 @@ class DocumentAccessTest extends DatabaseTestCase
             $this->assertFalse($rows->firstWhere('uuid', $this->uuid)['can_open']);
         }
 
-        // Владельцу содержание чужих документов тоже закрыто
+        // Владелец открывает любые документы и файлы, в списке чужие строки доступны
         \Illuminate\Support\Facades\DB::table('users_roles')->insert(['user_id' => $this->userId(self::ADMIN), 'role_type_id' => 5]);
-        $closed();
+        $this->getJson("/api/v1/document/get/$this->uuid")->assertOk()->assertJson(['type' => 'agreement']);
+        $this->get("/api/v1/document/get_file/agreement/signed/$this->uuid")->assertOk()->assertHeader('Content-Type', 'application/pdf');
+        $this->getJson("/api/v1/document/get_file/agreement/original/$this->uuid")->assertOk();
+        $this->postJson("/api/v1/agreement/get/$this->uuid", ['lang' => 'ru'])->assertOk();
+        $this->assertNotSame(403, $this->get("/api/v1/agreement/cms/agreement/$this->uuid")->status());
+
+        foreach ($filters as $filter) {
+            $rows = collect($this->postJson('/api/v1/agreement/get', $filter + ['lang' => 'ru'])->assertOk()->json('data'));
+            $this->assertTrue($rows->firstWhere('uuid', $this->uuid)['can_open']);
+        }
+
+        // Своё соглашение владелец без галочки в списке не видит — чужие только через «Показать все»
+        $list = $this->postJson('/api/v1/agreement/get', ['lang' => 'ru'])->assertOk()->getContent();
+        $this->assertStringNotContainsString($this->uuid, $list);
 
         // Участник открывает своё соглашение, в списке оно доступно
         $this->loginAs(self::SECOND);
