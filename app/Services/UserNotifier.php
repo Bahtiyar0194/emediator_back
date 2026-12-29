@@ -78,10 +78,24 @@ class UserNotifier
         $this->insert([['user_id' => $userId, 'type' => $type, 'created_at' => now()]]);
     }
 
+    // Всё для каталога готово, осталось дать согласие в профиле. Когда — решает MediatorCatalog::invite
+    public function catalogInvite(int $userId): void
+    {
+        $this->insert([['user_id' => $userId, 'type' => 'catalog_invite', 'created_at' => now()]]);
+    }
+
     // Договор подписан — уведомления о нём прочитаны
     public function markJoiningContractRead(int $userId): void
     {
         DB::table('user_notifications')->where('user_id', $userId)->whereNull('agreement_id')
+            ->where('type', 'like', 'contract\\_%')
+            ->whereNull('read_at')->update(['read_at' => now()]);
+    }
+
+    // Согласие на каталог дано — приглашение прочитано
+    public function markCatalogInviteRead(int $userId): void
+    {
+        DB::table('user_notifications')->where('user_id', $userId)->where('type', 'catalog_invite')
             ->whereNull('read_at')->update(['read_at' => now()]);
     }
 

@@ -188,4 +188,31 @@ class MediatorCatalogTest extends DatabaseTestCase
         $this->loginAs(self::STRANGER)->postJson('/api/v1/cabinet/catalog', ['visible' => true])->assertStatus(422);
         $this->getJson('/api/v1/cabinet/profile')->assertJson(['catalog' => null]);
     }
+
+    public function test_invitation_goes_once_to_mediators_ready_except_consent()
+    {
+        $ready = $this->listedMediator(self::MEDIATOR);
+        $noPhoto = $this->listedMediator(self::USER);
+        $listed = $this->listedMediator(self::SECOND);
+        DB::table('mediators')->whereIn('user_id', [$ready->user_id, $noPhoto->user_id])->update(['catalog_visible' => false]);
+        DB::table('users')->where('user_id', $noPhoto->user_id)->update(['avatar' => null]);
+
+        $invites = fn () => DB::table('user_notifications')->where('type', 'catalog_invite')->pluck('user_id')->map(fn ($id) => (int) $id)->all();
+
+        // Только тот, у кого всё готово, кроме согласия: без фото и уже в каталоге — нет
+        $this->artisan('catalog:invite')->expectsOutput('Invitations sent: 1')->assertExitCode(0);
+        $this->assertSame([(int) $ready->user_id], $invites());
+
+        // Повторно не приходит; второй получит, когда загрузит фото
+        DB::table('users')->where('user_id', $noPhoto->user_id)->update(['avatar' => 'x.jpg']);
+        $this->artisan('catalog:invite')->expectsOutput('Invitations sent: 1');
+        $this->artisan('catalog:invite')->expectsOutput('Invitations sent: 0');
+        $this->assertEqualsCanonicalizing([(int) $ready->user_id, (int) $noPhoto->user_id], $invites());
+
+        // В колокольчике — без срока; согласие дано — приглашение прочитано
+        $this->loginAs(self::MEDIATOR)->getJson('/api/v1/notifications?lang=ru')->assertOk()
+            ->assertJson(['unread' => 1, 'items' => [['type' => 'catalog_invite', 'due' => null, 'read' => false]]]);
+        $this->postJson('/api/v1/cabinet/catalog', ['visible' => true])->assertOk();
+        $this->getJson('/api/v1/notifications?lang=ru')->assertJson(['unread' => 0]);
+    }
 }

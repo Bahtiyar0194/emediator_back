@@ -144,7 +144,40 @@ class MediatorCatalog
 
         $this->forget();
 
+        if ($visible) {
+            app(UserNotifier::class)->markCatalogInviteRead((int) $user->user_id);
+        }
+
         return true;
+    }
+
+    /**
+     * Приглашение в каталог: медиатору, у которого выполнено всё, кроме согласия, —
+     * уведомление в колокольчике. Один раз на человека (mediators.catalog_invited_at).
+     * По расписанию раз в час (catalog:invite). Возвращает число отправленных.
+     */
+    public function invite(): int
+    {
+        $rows = $this->eligible()
+            ->where('m.catalog_visible', false)
+            ->whereNull('m.catalog_invited_at')
+            ->get(['m.id', 'u.user_id']);
+
+        $sent = 0;
+
+        foreach ($rows as $row) {
+            DB::transaction(function () use ($row, &$sent) {
+                $marked = DB::table('mediators')->where('id', $row->id)->whereNull('catalog_invited_at')
+                    ->update(['catalog_invited_at' => now()]);
+
+                if ($marked) {
+                    app(UserNotifier::class)->catalogInvite((int) $row->user_id);
+                    $sent++;
+                }
+            });
+        }
+
+        return $sent;
     }
 
     public function forget(): void
@@ -158,6 +191,12 @@ class MediatorCatalog
 
     private function listed()
     {
+        return $this->eligible()->where('m.catalog_visible', true);
+    }
+
+    // Все условия каталога, кроме согласия
+    private function eligible()
+    {
         $query = DB::table('mediators as m')
             ->join('users as u', 'u.user_id', '=', 'm.user_id')
             // Одна запись медиатора на человека — самая ранняя, как в анкете
@@ -167,7 +206,6 @@ class MediatorCatalog
                     ->whereColumn('r.user_id', 'u.user_id')
                     ->where('r.role_type_id', MediatorApplications::ROLE_MEDIATOR);
             })
-            ->where('m.catalog_visible', true)
             ->where('m.status_type_id', self::STATUS_ACTIVE)
             ->where('u.status_type_id', self::STATUS_ACTIVE)
             ->whereNotNull('u.avatar')->where('u.avatar', '<>', '')

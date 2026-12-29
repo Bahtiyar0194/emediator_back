@@ -45,7 +45,7 @@ class NotificationController extends Controller
                 'document' => $row->document,
                 'uuid' => $row->uuid,
                 // До какого числа подписать договор присоединения (null — уже подписан)
-                'due' => $row->uuid ? null : ($contract['due'] ?? null),
+                'due' => str_starts_with($row->type, 'contract_') ? ($contract['due'] ?? null) : null,
                 'title' => $row->template_name ?: $row->agreement_type_name,
                 'actor' => trim(($row->last_name ?? '') . ' ' . ($row->first_name ?? '')) ?: null,
                 'read' => $row->read_at !== null,

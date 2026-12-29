@@ -26,6 +26,9 @@ class Kernel extends ConsoleKernel
         // Договор присоединения: уведомления действующим медиаторам и напоминания о сроке
         $schedule->command('joining-contract:notify')->hourly()->withoutOverlapping();
 
+        // Каталог: приглашение тем, у кого всё готово, кроме согласия
+        $schedule->command('catalog:invite')->hourly()->withoutOverlapping();
+
         // Сайт, API и диск в порядке — отметка на healthchecks.io (scripts/MONITORING.md)
         $schedule->command('monitor:site')->everyFiveMinutes()->withoutOverlapping(10)
             ->when(function () {
