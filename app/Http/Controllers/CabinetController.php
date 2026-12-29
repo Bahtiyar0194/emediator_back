@@ -10,6 +10,7 @@ use App\Services\JoiningContracts;
 use App\Services\LocationService;
 use App\Services\MediatorApplications;
 use App\Services\MediatorCatalog;
+use App\Services\MediatorLeaving;
 use App\Support\Avatars;
 use App\Support\CertificateFiles;
 use Illuminate\Http\Request;
@@ -52,6 +53,8 @@ class CabinetController extends Controller
             'contract_enabled' => JoiningContracts::enabled(),
             // Каталог на главной: согласие, показывается ли профиль и чего не хватает
             'catalog' => app(MediatorCatalog::class)->forProfile($user),
+            // Завершить деятельность (пункт 10.2): null — кнопки нет; иначе незавершённые документы
+            'leave' => app(MediatorLeaving::class)->forProfile($user, $this->language($request)),
             'has_certificate' => (bool) $this->applications->currentCertificate($user->user_id),
             'languages' => MediatorApplications::LANGUAGES,
             'specializations' => MediatorApplications::SPECIALIZATIONS,
@@ -167,6 +170,24 @@ class CabinetController extends Controller
         }
 
         return response()->json(['catalog' => $catalog->forProfile($user->fresh())], 200);
+    }
+
+    // Медиатор завершает деятельность на платформе (договор присоединения, пункт 10.2)
+    public function leave(Request $request, MediatorLeaving $leaving)
+    {
+        $this->language($request);
+
+        $validator = Validator::make($request->all(), ['confirm' => 'accepted']);
+
+        if ($validator->fails()) {
+            return response()->json($validator->errors(), 422);
+        }
+
+        if ($error = $leaving->leave(auth()->user())) {
+            return response()->json(['message' => __($error)], 422);
+        }
+
+        return response()->json(['status' => 'success'], 200);
     }
 
     public function withdraw(Request $request)

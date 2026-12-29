@@ -84,6 +84,14 @@ class UserNotifier
         $this->insert([['user_id' => $userId, 'type' => 'catalog_invite', 'created_at' => now()]]);
     }
 
+    // Медиатор завершил деятельность — владельцу и главным администраторам
+    public function mediatorLeft(int $mediatorId, array $recipientIds): void
+    {
+        $this->insert(array_map(fn ($id) => [
+            'user_id' => $id, 'type' => 'mediator_left', 'actor_id' => $mediatorId, 'created_at' => now(),
+        ], $recipientIds));
+    }
+
     // Договор подписан — уведомления о нём прочитаны
     public function markJoiningContractRead(int $userId): void
     {

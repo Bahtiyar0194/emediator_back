@@ -238,7 +238,8 @@ class MediatorCatalog
             ->select(DB::raw(1))
             ->whereColumn('jc.user_id', 'u.user_id')
             ->where('jc.version', config('joining_contract.version'))
-            ->whereNotNull('jc.signed_at');
+            ->whereNotNull('jc.signed_at')
+            ->whereNull('jc.terminated_at');
     }
 
     private function profileComplete($mediator): bool
@@ -265,6 +266,7 @@ class MediatorCatalog
             ->where('user_id', $user->user_id)
             ->where('version', config('joining_contract.version'))
             ->whereNotNull('signed_at')
+            ->whereNull('terminated_at')
             ->exists();
     }
 

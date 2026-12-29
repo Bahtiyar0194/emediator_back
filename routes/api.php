@@ -159,6 +159,7 @@ Route::group([
         Route::post('/application/withdraw', [CabinetController::class, 'withdraw']);
         Route::get('/certificate', [CabinetController::class, 'certificate']);
         Route::post('/catalog', [CabinetController::class, 'catalog'])->middleware('throttle:20,1');
+        Route::post('/leave', [CabinetController::class, 'leave'])->middleware('throttle:5,1');
         Route::post('/avatar', [CabinetController::class, 'uploadAvatar'])->middleware('throttle:10,1');
         Route::post('/avatar/delete', [CabinetController::class, 'deleteAvatar']);
     });

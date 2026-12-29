@@ -77,6 +77,7 @@ class JoiningContracts
             'uuid' => $contract->uuid,
             'version' => $contract->version,
             'signed_at' => $contract->signed_at,
+            'terminated_at' => $contract->terminated_at,
         ] : null;
     }
 
@@ -98,7 +99,7 @@ class JoiningContracts
     {
         return User::whereIn('user_id', UserRole::where('role_type_id', MediatorApplications::ROLE_MEDIATOR)->select('user_id'))
             ->whereNotIn('user_id', JoiningContract::where('version', config('joining_contract.version'))
-                ->whereNotNull('signed_at')->select('user_id'))
+                ->whereNotNull('signed_at')->whereNull('terminated_at')->select('user_id'))
             ->where('iin', '<>', self::operator()['iin'] ?? '');
     }
 
