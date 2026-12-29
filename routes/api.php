@@ -12,6 +12,7 @@ use App\Http\Controllers\AgreementController;
 use App\Http\Controllers\BillingController;
 use App\Http\Controllers\HealthController;
 use App\Http\Controllers\CabinetController;
+use App\Http\Controllers\CatalogController;
 use App\Http\Controllers\ContactsController;
 use App\Http\Controllers\JoiningContractController;
 use App\Http\Controllers\MediatorApplicationController;
@@ -37,6 +38,10 @@ Route::group([
 
     // Запрашивает сервер сайта за всех посетителей с одного IP, поэтому без общего лимита
     Route::get('/contacts', [ContactsController::class, 'show'])->withoutMiddleware('throttle:api');
+
+    // Каталог медиаторов на главной: без входа; телефон — по кнопке, с отдельным лимитом
+    Route::get('/catalog/mediators', [CatalogController::class, 'index']);
+    Route::get('/catalog/mediators/{id}/phone', [CatalogController::class, 'phone'])->whereNumber('id')->middleware('throttle:20,1');
 
     Route::group([
         'prefix' => 'auth'
@@ -153,6 +158,7 @@ Route::group([
         Route::post('/application', [CabinetController::class, 'submit'])->middleware('throttle:10,1');
         Route::post('/application/withdraw', [CabinetController::class, 'withdraw']);
         Route::get('/certificate', [CabinetController::class, 'certificate']);
+        Route::post('/catalog', [CabinetController::class, 'catalog'])->middleware('throttle:20,1');
         Route::post('/avatar', [CabinetController::class, 'uploadAvatar'])->middleware('throttle:10,1');
         Route::post('/avatar/delete', [CabinetController::class, 'deleteAvatar']);
     });

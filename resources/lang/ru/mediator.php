@@ -16,4 +16,5 @@ return [
     'certificate_type' => 'Подойдёт PDF, JPG или PNG',
     'photo_invalid' => 'Не удалось прочитать фото. Подойдёт JPG или PNG до 5 МБ.',
     'comment_required' => 'Напишите, что исправить или почему отказано',
+    'catalog_not_mediator' => 'Каталог доступен только медиаторам',
 ];

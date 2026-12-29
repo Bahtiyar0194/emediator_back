@@ -9,6 +9,7 @@ use App\Services\JoiningContractNotices;
 use App\Services\JoiningContracts;
 use App\Services\LocationService;
 use App\Services\MediatorApplications;
+use App\Services\MediatorCatalog;
 use App\Support\Avatars;
 use App\Support\CertificateFiles;
 use Illuminate\Http\Request;
@@ -49,6 +50,8 @@ class CabinetController extends Controller
             // Срок подписания для действующего медиатора: ['due', 'overdue'] или null
             'contract_notice' => app(JoiningContractNotices::class)->forUser($user),
             'contract_enabled' => JoiningContracts::enabled(),
+            // Каталог на главной: согласие, показывается ли профиль и чего не хватает
+            'catalog' => app(MediatorCatalog::class)->forProfile($user),
             'has_certificate' => (bool) $this->applications->currentCertificate($user->user_id),
             'languages' => MediatorApplications::LANGUAGES,
             'specializations' => MediatorApplications::SPECIALIZATIONS,
@@ -144,6 +147,26 @@ class CabinetController extends Controller
         $this->notifyAdmin($result['id']);
 
         return response()->json($result, 200);
+    }
+
+    // Согласие на публикацию в каталоге: включить или отозвать (договор присоединения, 8.1 и 8.3)
+    public function catalog(Request $request, MediatorCatalog $catalog)
+    {
+        $this->language($request);
+
+        $validator = Validator::make($request->all(), ['visible' => 'required|boolean']);
+
+        if ($validator->fails()) {
+            return response()->json($validator->errors(), 422);
+        }
+
+        $user = auth()->user();
+
+        if (!$catalog->setVisible($user, $request->boolean('visible'))) {
+            return response()->json(['message' => __('mediator.catalog_not_mediator')], 422);
+        }
+
+        return response()->json(['catalog' => $catalog->forProfile($user->fresh())], 200);
     }
 
     public function withdraw(Request $request)

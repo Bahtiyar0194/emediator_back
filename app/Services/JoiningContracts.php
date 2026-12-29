@@ -45,6 +45,12 @@ class JoiningContracts
         return optional(OperatorDetails::current())->forContract();
     }
 
+    // ИИН самого оператора (ИП): ему договор с собой подписывать не нужно
+    public static function operatorIin(): ?string
+    {
+        return optional(OperatorDetails::current())->iin ?: null;
+    }
+
     /** Для кабинета; null — человеку договор не нужен и подписанного нет */
     public function forProfile(User $user): ?array
     {
