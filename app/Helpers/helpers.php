@@ -340,4 +340,53 @@ if(!function_exists('generateSignedQr')) {
         return $qr_text;
     }
 }
+
+/*
+ * Род и падеж в русской шапке документа (layouts/parts/header.blade.php).
+ * Пол — по ИИН; неизвестен — обе формы через скобку, как раньше.
+ */
+if (!function_exists('byGender')) {
+    function byGender($iin, string $male, string $female, string $unknown): string
+    {
+        return \App\Support\RussianNames::byGender(\App\Support\RussianNames::gender($iin), $male, $female, $unknown);
+    }
+}
+
+// ФИО медиатора в родительном падеже: исправленное им в профиле (из снимка документа) или по правилам
+if (!function_exists('mediatorGenitive')) {
+    function mediatorGenitive($party): string
+    {
+        $saved = trim((string) data_get($party->mediator ?? null, 'name_genitive'));
+
+        if ($saved !== '') {
+            return $saved;
+        }
+
+        return \App\Support\RussianNames::genitive(
+            $party->last_name ?? null,
+            $party->first_name ?? null,
+            $party->given_name ?? null,
+            \App\Support\RussianNames::gender($party->iin ?? null)
+        );
+    }
+}
+
+/*
+ * Название объединения медиатора после слов «общественного объединения» / «қоғамдық бірлестігінің».
+ * Если оно само начинается с «Общественное объединение» (ОО, Қоғамдық бірлестік, ҚБ), эти слова убираем,
+ * чтобы не было «общественного объединения "Общественное объединение «…»"». Кавычки — только если их нет.
+ */
+if (!function_exists('associationName')) {
+    function associationName($full): string
+    {
+        $name = trim((string) $full);
+        $stripped = trim(preg_replace('/^(общественное\s+объединение|қоғамдық\s+бірлестік|ОО|ҚБ)(?=[\s«"“]|$)\s*/iu', '', $name));
+
+        if ($stripped !== '') {
+            $name = $stripped;
+        }
+
+        return preg_match('/^[«"“]/u', $name) ? $name : '"' . $name . '"';
+    }
+}
 ?>

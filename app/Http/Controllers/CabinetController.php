@@ -15,6 +15,8 @@ use App\Services\MediatorCatalog;
 use App\Services\MediatorLeaving;
 use App\Support\Avatars;
 use App\Support\CertificateFiles;
+use App\Support\RussianNames;
+use App\Models\Mediator;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
@@ -48,6 +50,8 @@ class CabinetController extends Controller
                 'location_id' => $data->location->id ?? null,
             ],
             'mediator' => $this->applications->mediator($user),
+            // ФИО в родительном падеже для соглашений: null — не медиатор
+            'name_genitive' => $this->genitiveBlock($user),
             'application' => $this->applications->latest($user->user_id),
             'contract' => $contracts->forProfile($user),
             // Срок подписания для действующего медиатора: ['due', 'overdue'] или null
@@ -177,6 +181,36 @@ class CabinetController extends Controller
         return response()->json(['catalog' => $catalog->forProfile($user->fresh())], 200);
     }
 
+    /**
+     * Медиатор исправляет ФИО в родительном падеже («с участием медиатора …» в соглашении).
+     * Пусто или совпадает с предложенным по правилам — храним null, и дальше действует склонение по правилам.
+     */
+    public function nameGenitive(Request $request)
+    {
+        $this->language($request);
+
+        $validator = Validator::make($request->all(), ['value' => 'nullable|string|max:255']);
+
+        if ($validator->fails()) {
+            return response()->json($validator->errors(), 422);
+        }
+
+        $user = auth()->user();
+        $mediator = $user->hasRole('mediator') ? Mediator::where('user_id', $user->user_id)->orderBy('id')->first() : null;
+
+        if (!$mediator) {
+            return response()->json(['message' => __('mediator.name_genitive_not_mediator')], 422);
+        }
+
+        $value = trim(preg_replace('/\s+/u', ' ', (string) $request->input('value')));
+        $auto = $this->autoGenitive($user);
+
+        DB::table('mediators')->where('id', $mediator->id)
+            ->update(['name_genitive' => $value === '' || $value === $auto ? null : $value, 'updated_at' => now()]);
+
+        return response()->json(['name_genitive' => $this->genitiveBlock($user)], 200);
+    }
+
     // Медиатор завершает деятельность на платформе (договор присоединения, пункт 10.2)
     public function leave(Request $request, MediatorLeaving $leaving)
     {
@@ -282,6 +316,30 @@ class CabinetController extends Controller
     }
 
     /* ---------- Вспомогательное ---------- */
+
+    // ['value' => что пойдёт в документ, 'auto' => по правилам, 'custom' => исправлено медиатором] или null
+    private function genitiveBlock(User $user): ?array
+    {
+        if (!$user->hasRole('mediator')) {
+            return null;
+        }
+
+        $mediator = Mediator::where('user_id', $user->user_id)->orderBy('id')->first();
+
+        if (!$mediator) {
+            return null;
+        }
+
+        $saved = $mediator->name_genitive;
+        $auto = $this->autoGenitive($user);
+
+        return ['value' => $saved ?? $auto, 'auto' => $auto, 'custom' => $saved !== null];
+    }
+
+    private function autoGenitive(User $user): string
+    {
+        return RussianNames::genitive($user->last_name, $user->first_name, $user->given_name, RussianNames::gender($user->iin));
+    }
 
     private function language(Request $request)
     {

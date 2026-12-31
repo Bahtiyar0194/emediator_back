@@ -45,9 +45,9 @@
             @else
                 @if($doctype === 'contract')
                     {{-- При одной стороне предыдущая фраза уже заканчивается на «және» --}}
-                    @if(count($parties) > 2)сондай-ақ @endif<b>"{{ $party->mediator->association_name_full }}"</b> қоғамдық бірлестігінің кәсіби медиаторы <b>{{ $party->last_name }} {{ $party->first_name }} @if(isset($party->given_name)){{ $party->given_name }}@endif</b>, бұдан әрі <b>"Медиатор"</b> деп аталатын, <b>{{ formatDate($party->mediator->cert_date, 'd.m.Y') }} ж. № {{ $party->mediator->cert_num }}</b> Сертификат негізінде әрекет ететін, кәсіби медиаторлар тізіліміне енгізілген, төмендегілер туралы осы Шартты жасасты:
+                    @if(count($parties) > 2)сондай-ақ @endif<b>{{ associationName($party->mediator->association_name_full) }}</b> қоғамдық бірлестігінің кәсіби медиаторы <b>{{ $party->last_name }} {{ $party->first_name }} @if(isset($party->given_name)){{ $party->given_name }}@endif</b>, бұдан әрі <b>"Медиатор"</b> деп аталатын, <b>{{ formatDate($party->mediator->cert_date, 'd.m.Y') }} ж. № {{ $party->mediator->cert_num }}</b> Сертификат негізінде әрекет ететін, кәсіби медиаторлар тізіліміне енгізілген, төмендегілер туралы осы Шартты жасасты:
                 @else
-                    <b>"{{ $party->mediator->association_name_full }}"</b> қоғамдық бірлестігінің <b>{{ formatDate($party->mediator->cert_date, 'd.m.Y') }} ж. № {{ $party->mediator->cert_num }}</b> Сертификат негізінде әрекет ететін кәсіби медиаторы <b>{{ $party->last_name }} {{ $party->first_name }} @if(isset($party->given_name)){{ $party->given_name }}@endif</b> қатысуымен, төмендегілер туралы осы Келісімді жасасты:
+                    <b>{{ associationName($party->mediator->association_name_full) }}</b> қоғамдық бірлестігінің <b>{{ formatDate($party->mediator->cert_date, 'd.m.Y') }} ж. № {{ $party->mediator->cert_num }}</b> Сертификат негізінде әрекет ететін кәсіби медиаторы <b>{{ $party->last_name }} {{ $party->first_name }} @if(isset($party->given_name)){{ $party->given_name }}@endif</b> қатысуымен, төмендегілер туралы осы Келісімді жасасты:
                 @endif
             @endif
         </p>
