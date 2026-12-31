@@ -11,6 +11,9 @@ class FakeTelegramBot extends TelegramBot
 
     public $status = 200;
 
+    // Ответ на getChat: ['first_name' => ..., 'username' => ...] или null
+    public $chat = null;
+
     public function enabled(): bool
     {
         return true;
@@ -24,6 +27,10 @@ class FakeTelegramBot extends TelegramBot
     public function call(string $method, array $params): ?array
     {
         $this->calls[] = [$method, $params];
+
+        if ($method === 'getChat' && $this->chat) {
+            return [200, ['ok' => true, 'result' => $this->chat]];
+        }
 
         return [$this->status, ['ok' => $this->status === 200]];
     }

@@ -90,9 +90,45 @@ class TelegramNotifier
 
         return [
             'linked' => (bool) $link,
+            'account' => $link ? $this->account($link) : null,
             'muted' => $link ? $this->muted($link) : [],
             'groups' => $this->groupsFor($user),
         ];
+    }
+
+    /**
+     * Подключённый аккаунт Telegram: ['name' => ..., 'username' => ...] или null.
+     * Подключённым до появления этих полей имя подтягиваем у Telegram (getChat) один раз;
+     * при сбое повторяем не раньше чем через сутки.
+     */
+    private function account($link): ?array
+    {
+        if ($link->tg_name === null && $link->tg_username === null && Cache::add('telegram:account:' . $link->id, 1, now()->addDay())) {
+            $result = $this->bot->call('getChat', ['chat_id' => $link->chat_id]);
+
+            if ($result && $result[0] === 200 && !empty($result[1]['result'])) {
+                $this->rememberAccount($link->chat_id, $result[1]['result']);
+                $link = DB::table('telegram_links')->where('id', $link->id)->first();
+            }
+        }
+
+        if (!$link || ($link->tg_name === null && $link->tg_username === null)) {
+            return null;
+        }
+
+        return ['name' => $link->tg_name, 'username' => $link->tg_username];
+    }
+
+    // Имя и @username из Telegram (поле from сообщения или результат getChat) — для всех учётных записей этого чата
+    public function rememberAccount($chatId, array $from): void
+    {
+        $name = trim(($from['first_name'] ?? '') . ' ' . ($from['last_name'] ?? ''));
+        $username = preg_match('~^\w{1,64}$~', (string) ($from['username'] ?? '')) ? $from['username'] : null;
+
+        DB::table('telegram_links')->where('chat_id', $chatId)->update([
+            'tg_name' => $name !== '' ? mb_substr($name, 0, 128) : null,
+            'tg_username' => $username,
+        ]);
     }
 
     // Одноразовая ссылка на бота: код живёт LINK_MINUTES минут
@@ -144,6 +180,12 @@ class TelegramNotifier
 
         // Нажатие кнопки под сообщением бота (настройки, язык)
         if (isset($update['callback_query'])) {
+            $query = $update['callback_query'];
+
+            if (!empty($query['message']['chat']['id']) && !empty($query['from'])) {
+                $this->rememberAccount($query['message']['chat']['id'], $query['from']);
+            }
+
             return app(TelegramCommands::class)->callback($update['callback_query']);
         }
 
@@ -158,8 +200,17 @@ class TelegramNotifier
         $text = trim((string) ($message['text'] ?? ''));
         $lang = $this->chatLang($chatId) ?? (str_starts_with((string) ($message['from']['language_code'] ?? ''), 'kk') ? 'kk' : 'ru');
 
+        // Человек мог сменить имя или @username в Telegram — в профиле всегда актуальное
+        if (!empty($message['from'])) {
+            $this->rememberAccount($chatId, $message['from']);
+        }
+
         if (preg_match('~^/start(?:@\w+)?\s+([A-Za-z0-9]{32})$~', $text, $match)) {
             $linkedLang = $this->link($match[1], $chatId);
+
+            if ($linkedLang && !empty($message['from'])) {
+                $this->rememberAccount($chatId, $message['from']);
+            }
 
             return $this->reply($chatId, $linkedLang ? 'linked' : 'link_expired', $linkedLang ?? $lang);
         }

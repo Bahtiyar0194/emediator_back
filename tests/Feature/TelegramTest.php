@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Services\TelegramBot;
 use App\Services\TelegramNotifier;
 use App\Services\UserNotifier;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Tests\DatabaseTestCase;
 use Tests\Support\FakeTelegramBot;
@@ -87,6 +88,43 @@ class TelegramTest extends DatabaseTestCase
         $this->webhook($this->message(555, '/stop'))->assertJson(['text' => __('telegram.bot.stopped', [], 'kk')]);
         $this->assertSame(0, DB::table('telegram_links')->count());
         $this->webhook($this->message(555, 'привет'))->assertJson(['text' => __('telegram.bot.help', [], 'ru')]);
+    }
+
+    public function test_profile_shows_the_connected_account()
+    {
+        $this->createUser(self::USER);
+        $account = fn () => $this->loginAs(self::USER)->getJson('/api/v1/cabinet/telegram?lang=ru')->assertOk()->json('telegram.account');
+
+        $url = $this->loginAs(self::USER)->postJson('/api/v1/cabinet/telegram/link', ['lang' => 'ru'])->json('url');
+        $this->app['auth']->forgetGuards();
+        $this->flushHeaders();
+
+        $start = $this->message(555, '/start ' . substr($url, strpos($url, '=') + 1));
+        $start['message']['from'] += ['first_name' => 'Айдар', 'last_name' => 'Тестов', 'username' => 'aidar_t'];
+        $this->webhook($start)->assertOk();
+        $this->assertSame(['name' => 'Айдар Тестов', 'username' => 'aidar_t'], $account());
+
+        // Сменил @username в Telegram — в профиле новое, как только он напишет боту или нажмёт кнопку
+        $this->app['auth']->forgetGuards();
+        $this->flushHeaders();
+        $hello = $this->message(555, '/help');
+        $hello['message']['from'] += ['first_name' => 'Айдар', 'username' => 'aidar_new'];
+        $this->webhook($hello)->assertOk();
+        $this->assertSame(['name' => 'Айдар', 'username' => 'aidar_new'], $account());
+
+        // Подключён до появления этих полей — имя один раз спрашиваем у Telegram
+        DB::table('telegram_links')->update(['tg_name' => null, 'tg_username' => null]);
+        $this->bot->chat = ['id' => 555, 'type' => 'private', 'first_name' => 'Айдар', 'last_name' => 'Т.'];
+        $this->assertSame(['name' => 'Айдар Т.', 'username' => null], $account());
+
+        // Telegram не ответил — не спрашиваем на каждом открытии профиля
+        DB::table('telegram_links')->update(['tg_name' => null, 'tg_username' => null]);
+        Cache::flush();
+        $this->bot->chat = null;
+        $this->loginAs(self::USER);
+        $this->assertNull($this->getJson('/api/v1/cabinet/telegram?lang=ru')->json('telegram.account'));
+        $this->assertNull($this->getJson('/api/v1/cabinet/telegram?lang=ru')->json('telegram.account'));
+        $this->assertCount(2, array_filter($this->bot->calls, fn ($c) => $c[0] === 'getChat'));
     }
 
     public function test_document_notices_name_parties_by_surname_and_initials()
