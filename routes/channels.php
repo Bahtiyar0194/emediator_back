@@ -13,6 +13,7 @@ use Illuminate\Support\Facades\Broadcast;
 |
 */
 
-Broadcast::channel('App.Models.User.{id}', function ($user, $id) {
-    return (int) $user->id === (int) $id;
+// Канал колокольчика: слушать можно только свой (App\Services\RealtimeNotifier)
+Broadcast::channel('user.{id}', function ($user, $id) {
+    return (int) $user->user_id === (int) $id;
 });

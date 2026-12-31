@@ -3,6 +3,7 @@
 namespace App\Providers;
 
 use App\Services\ErrorAlerts;
+use App\Services\RealtimeNotifier;
 use App\Services\TelegramNotifier;
 use Illuminate\Support\ServiceProvider;
 
@@ -17,6 +18,7 @@ class AppServiceProvider extends ServiceProvider
     {
         $this->app->singleton(ErrorAlerts::class);
         $this->app->singleton(TelegramNotifier::class);
+        $this->app->singleton(RealtimeNotifier::class);
     }
 
     /**
@@ -34,6 +36,11 @@ class AppServiceProvider extends ServiceProvider
         // Уведомления в Telegram — тоже после ответа: подписание не ждёт Telegram
         $this->app->terminating(function () {
             $this->app->make(TelegramNotifier::class)->flush();
+        });
+
+        // Сигнал колокольчику через Reverb — после ответа
+        $this->app->terminating(function () {
+            $this->app->make(RealtimeNotifier::class)->flush();
         });
     }
 }

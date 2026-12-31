@@ -15,7 +15,7 @@ return [
     |
     */
 
-    'default' => env('BROADCAST_DRIVER', 'null'),
+    'default' => env('BROADCAST_CONNECTION', env('BROADCAST_DRIVER', 'null')),
 
     /*
     |--------------------------------------------------------------------------
@@ -29,6 +29,23 @@ return [
     */
 
     'connections' => [
+
+        // Свой сервер Reverb (php artisan reverb:start). События ему шлём напрямую,
+        // по локальному адресу, минуя nginx; браузеры подключаются через nginx (/app)
+        'reverb' => [
+            'driver' => 'reverb',
+            'key' => env('REVERB_APP_KEY'),
+            'secret' => env('REVERB_APP_SECRET'),
+            'app_id' => env('REVERB_APP_ID'),
+            'options' => [
+                'host' => env('REVERB_PUBLISH_HOST', '127.0.0.1'),
+                'port' => env('REVERB_SERVER_PORT', 8080),
+                'scheme' => 'http',
+                'useTLS' => false,
+            ],
+            // Reverb недоступен — не держать ответ: уведомление уже в базе, колокольчик опросит
+            'client_options' => ['connect_timeout' => 1, 'timeout' => 2],
+        ],
 
         'pusher' => [
             'driver' => 'pusher',

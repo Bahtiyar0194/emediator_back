@@ -14,8 +14,7 @@ class BroadcastServiceProvider extends ServiceProvider
      */
     public function boot()
     {
-        Broadcast::routes();
-
+        // Адрес авторизации каналов — в routes/api.php (вход по токену Sanctum)
         require base_path('routes/channels.php');
     }
 }

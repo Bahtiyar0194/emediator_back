@@ -110,6 +110,8 @@ Route::group([
         Route::get('/', [NotificationController::class, 'index']);
         Route::post('/read_all', [NotificationController::class, 'readAll']);
         Route::post('/{id}/read', [NotificationController::class, 'read'])->whereNumber('id');
+        // Подключение к своему каналу Reverb
+        Route::post('/socket_auth', [NotificationController::class, 'socketAuth'])->middleware('throttle:30,1');
     });
 
     Route::group([

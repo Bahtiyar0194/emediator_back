@@ -6,12 +6,15 @@ use App\Models\Language;
 use App\Services\AwaitingSignatures;
 use App\Services\JoiningContractNotices;
 use App\Services\MediatorApplications;
+use App\Services\RealtimeNotifier;
 use App\Services\SignatureOrders;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Broadcast;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Уведомления в кабинете («колокольчик»): сайт опрашивает список раз в 30 секунд.
+ * Уведомления в кабинете («колокольчик»): сайт опрашивает список раз в 30 секунд,
+ * а с Reverb — по сигналу о новом уведомлении (и реже, на всякий случай).
  * Каждый видит и отмечает только свои. Создаёт их App\Services\UserNotifier.
  */
 class NotificationController extends Controller
@@ -71,7 +74,19 @@ class NotificationController extends Controller
                 'orders' => $team ? app(SignatureOrders::class)->pendingCount() : null,
                 'applications' => $team ? app(MediatorApplications::class)->pendingCount() : null,
             ],
+            // Куда подключиться за сигналами; null — Reverb не настроен, только опрос
+            'realtime' => app(RealtimeNotifier::class)->client(),
         ]);
+    }
+
+    // Подпись подключения к каналу (Pusher-протокол): только к своему, проверка в routes/channels.php
+    public function socketAuth(Request $request)
+    {
+        if (!app(RealtimeNotifier::class)->enabled()) {
+            abort(404);
+        }
+
+        return Broadcast::connection('reverb')->auth($request);
     }
 
     public function read($id)
