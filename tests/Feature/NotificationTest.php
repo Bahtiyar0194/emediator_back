@@ -116,8 +116,8 @@ class NotificationTest extends DatabaseTestCase
         $uuid = $this->create();
         $menu = fn (array $person) => $this->loginAs($person)->getJson('/api/v1/notifications?lang=ru')->assertOk()->json('menu');
 
-        // Стороне — соглашение и договор; медиатору пока ничего: он подписывает последним
-        $this->assertSame(['sign' => 2, 'profile' => false, 'orders' => null, 'applications' => null], $menu(self::SECOND));
+        // Стороне — одно дело (договор и соглашение считаются вместе); медиатору пока ничего: он подписывает последним
+        $this->assertSame(['sign' => 1, 'profile' => false, 'orders' => null, 'applications' => null], $menu(self::SECOND));
         $this->assertSame(0, $menu(self::MEDIATOR)['sign']);
 
         $this->sign($uuid, 'contract', self::USER)->assertOk();

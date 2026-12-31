@@ -64,7 +64,8 @@ class NotificationController extends Controller
             'items' => $items,
             // Меню кабинета: число документов, ждущих подписи, и точка у «Моего профиля»
             'menu' => [
-                'sign' => count($awaiting->documents($userId)),
+                // Соглашения, а не документы: договор и соглашение одного дела — одно число, как на дашборде
+                'sign' => collect($awaiting->documents($userId))->pluck('agreement_id')->unique()->count(),
                 'profile' => $awaiting->profileNeedsAction(auth()->user()),
                 // null — пунктов «Заказы подписей» и «Заявки медиаторов» в меню нет
                 'orders' => $team ? app(SignatureOrders::class)->pendingCount() : null,

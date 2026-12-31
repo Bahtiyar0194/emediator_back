@@ -516,10 +516,8 @@ class AgreementController extends Controller
             ->from('agreement_parties as my_ap')
             ->whereColumn('my_ap.agreement_id', 'agreements.agreement_id')
             ->whereNull('my_ap.sigex_sign_id')
-            ->where(function ($q) use ($userId) {
-                $q->where('my_ap.user_id', $userId)
-                ->orWhere('my_ap.representative_id', $userId);
-            })
+            // Подписывает представитель, если он есть, иначе сама сторона
+            ->whereRaw('COALESCE(my_ap.representative_id, my_ap.user_id) = ?', [$userId])
             // Медиатор подписывает последним: пока другие стороны не подписали, его подпись не ждут
             ->where(function ($q) use ($userId) {
                 $q->where('my_ap.is_mediator', 0)
@@ -544,10 +542,8 @@ class AgreementController extends Controller
             ->join('mediation_contracts as my_mc', 'my_mcp.mediation_contract_id', '=', 'my_mc.mediation_contract_id')
             ->whereColumn('my_mc.agreement_id', 'agreements.agreement_id')
             ->whereNull('my_mcp.sigex_sign_id')
-            ->where(function ($q) use ($userId) {
-                $q->where('my_mcp.user_id', $userId)
-                ->orWhere('my_mcp.representative_id', $userId);
-            })
+            // Подписывает представитель, если он есть, иначе сама сторона
+            ->whereRaw('COALESCE(my_mcp.representative_id, my_mcp.user_id) = ?', [$userId])
             // Медиатор подписывает последним: пока другие стороны не подписали, его подпись не ждут
             ->where(function ($q) use ($userId) {
                 $q->where('my_mcp.is_mediator', 0)

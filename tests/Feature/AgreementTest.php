@@ -231,6 +231,13 @@ class AgreementTest extends DatabaseTestCase
             $this->companyParty(self::SECOND, '+7 (702) 444-55-66'),
         ]]);
 
+        // Ждут подписи представителя, а не самой стороны: и в карточке, и в метке строки, и в меню
+        $mine = fn (array $person) => $this->loginAs($person)->postJson('/api/v1/agreement/get')->assertOk()->json('summary.awaiting_my_signature');
+        $this->assertSame(0, $mine(self::USER));
+        $this->assertSame(1, $mine(self::ATTORNEY));
+        $this->assertSame(0, $this->loginAs(self::USER)->getJson('/api/v1/notifications?lang=ru')->json('menu.sign'));
+        $this->assertSame(1, $this->loginAs(self::ATTORNEY)->getJson('/api/v1/notifications?lang=ru')->json('menu.sign'));
+
         $this->sign($uuid, 'agreement', self::ATTORNEY)->assertOk();
 
         $this->assertSame([self::USER['iin']], DB::table('agreement_parties')
