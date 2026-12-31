@@ -7,7 +7,7 @@ use BaconQrCode\Encoder\Encoder;
 
 /**
  * QR-код в PNG. Точки рисуем сами через GD: один пиксель на точку и увеличение целое число раз —
- * края остаются чёткими, и это намного быстрее рисования через Imagick.
+ * края остаются чёткими, и это намного быстрее рисования через Imagick (расширение Imagick не нужно).
  */
 class QrImage
 {
@@ -39,10 +39,12 @@ class QrImage
             }
         }
 
+        // Итог — полноцветный PNG без прозрачности. PNG с палитрой dompdf считает «возможно прозрачным»:
+        // с Imagick проверяет и вставляет как есть, без Imagick (на сервере его нет) добавляет к каждому QR
+        // лишнюю маску. Полноцветный вставляется напрямую — одинаково с Imagick и без него
         $full = $side * max(1, (int) ceil($size / $side));
-        $scaled = imagecreate($full, $full);
-        imagecolorallocate($scaled, 255, 255, 255);
-        imagecolorallocate($scaled, 0, 0, 0);
+        $scaled = imagecreatetruecolor($full, $full);
+        imagefill($scaled, 0, 0, imagecolorallocate($scaled, 255, 255, 255));
         imagecopyresized($scaled, $image, 0, 0, 0, 0, $full, $full, $side, $side);
 
         ob_start();

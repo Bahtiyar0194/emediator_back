@@ -24,6 +24,8 @@ class UserController extends Controller
     // Статус записи медиатора: действующий / снятый (не предлагается для новых соглашений)
     const STATUS_DISABLED = 2;
 
+    private $locationService;
+
     public function __construct(LocationService $locationService){
         $this->locationService = $locationService;
     }

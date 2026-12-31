@@ -57,6 +57,10 @@ class AgreementController extends Controller
 
     private $sigex;
 
+    private $locationService;
+
+    private $agreementService;
+
     public function __construct(Request $request, LocationService $locationService, AgreementService $agreementService, SigexDocuments $sigex){
         $this->sigex = $sigex;
         $this->locationService = $locationService;
