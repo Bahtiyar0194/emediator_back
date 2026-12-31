@@ -32,10 +32,11 @@ class TelegramWebhook extends Command
             return 1;
         }
 
-        $url = route('telegram.webhook');
+        // Публичный адрес API — тот же, что проверяет мониторинг: APP_URL на сервере — localhost
+        $url = rtrim((string) config('monitoring.api_url'), '/') . route('telegram.webhook', [], false);
 
         if (!str_starts_with($url, 'https://')) {
-            $this->error("Telegram needs an https address, got $url (APP_URL)");
+            $this->error("Telegram needs an https address, got $url (MONITOR_API_URL)");
 
             return 1;
         }
