@@ -38,6 +38,11 @@ unset T
 
 `"result":[]` — бот сообщений не получил: написать ему ещё раз и повторить `getUpdates`.
 
+Тот же бот присылает уведомления медиаторам и сторонам (`config/telegram.php`), и у него
+включён вебхук — тогда `getUpdates` отвечает ошибкой 409. Чтобы снова узнать `chat_id`:
+`sudo -u www-data php artisan telegram:webhook --delete`, затем `getUpdates`, затем
+`sudo -u www-data php artisan telegram:webhook` — уведомления снова заработают.
+
 ## 3. Настройки на сервере
 
 Бэкап — в `/etc/emediator-backup.conf`:
@@ -49,7 +54,7 @@ HEALTHCHECK_URL=https://hc-ping.com/<адрес проверки backup>
 Приложение — в `/var/www/emediator_back/.env`:
 
 ```
-ALERT_TELEGRAM_TOKEN=<токен>
+TELEGRAM_TOKEN=<токен>
 ALERT_TELEGRAM_CHAT_ID=<chat_id>
 MONITOR_PING_URL=https://hc-ping.com/<адрес проверки site>
 MONITOR_SITE_URL=https://emediator.kz

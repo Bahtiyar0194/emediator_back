@@ -126,6 +126,8 @@ class SignatureOrders
                 'updated_at' => $now,
             ]);
 
+            app(UserNotifier::class)->orderNew($userId);
+
             return $this->format(DB::table('signature_orders')->where('id', $id)->first());
         });
     }
@@ -252,6 +254,8 @@ class SignatureOrders
                 'updated_at' => now(),
             ]);
 
+            app(UserNotifier::class)->orderDecision((int) $order->user_id, 'order_paid');
+
             return null;
         });
     }
@@ -281,6 +285,11 @@ class SignatureOrders
                 'processed_at' => now(),
                 'updated_at' => now(),
             ]);
+
+            // Отменил администратор — медиатору сообщаем; свой заказ он отменил сам
+            if ($ownerId === null && (int) $order->user_id !== $byUserId) {
+                app(UserNotifier::class)->orderDecision((int) $order->user_id, 'order_cancelled');
+            }
 
             return null;
         });

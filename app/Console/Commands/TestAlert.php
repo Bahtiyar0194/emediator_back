@@ -15,7 +15,7 @@ class TestAlert extends Command
     public function handle(ErrorAlerts $alerts)
     {
         if (!$alerts->enabled()) {
-            $this->error('Не заданы ALERT_TELEGRAM_TOKEN и ALERT_TELEGRAM_CHAT_ID (после правки .env — config:cache)');
+            $this->error('Не заданы TELEGRAM_TOKEN и ALERT_TELEGRAM_CHAT_ID (после правки .env — config:cache)');
             return 1;
         }
 

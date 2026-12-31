@@ -1,0 +1,427 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\User;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
+use Throwable;
+
+/**
+ * Уведомления в Telegram: копия уведомлений колокольчика (UserNotifier) тем, кто подключил бота.
+ *
+ * Подключение: профиль выдаёт одноразовую ссылку t.me/<бот>?start=<код>, человек нажимает
+ * «Старт», вебхук (TelegramController) связывает чат с учётной записью.
+ *
+ * В сообщениях из личных данных — только фамилии и инициалы сторон документа. Ни ИИН,
+ * ни названий документов, ни имён заявителей: подробности — на сайте по кнопке «Открыть».
+ *
+ * Сообщения уходят после ответа пользователю: подписание не ждёт Telegram.
+ */
+class TelegramNotifier
+{
+    const LINK_MINUTES = 15;
+
+    // Группы, которые человек может выключить в профиле
+    const GROUPS = [
+        'documents' => ['created', 'updated', 'signed', 'completed', 'your_turn'],
+        'mediator' => [
+            'contract_notice', 'contract_reminder', 'contract_overdue', 'catalog_invite',
+            'application_approved', 'application_returned', 'application_rejected',
+        ],
+        'payments' => ['order_paid', 'order_cancelled'],
+        'team' => ['mediator_left', 'application_new', 'order_new'],
+    ];
+
+    const ICONS = [
+        'created' => '📄',
+        'updated' => '✏️',
+        'signed' => '🖊',
+        'completed' => '✅',
+        'your_turn' => '❗',
+        'contract_notice' => '📝',
+        'contract_reminder' => '⏰',
+        'contract_overdue' => '⛔',
+        'catalog_invite' => '👥',
+        'application_approved' => '✅',
+        'application_returned' => '↩️',
+        'application_rejected' => '⛔',
+        'order_paid' => '✅',
+        'order_cancelled' => '✖️',
+        'mediator_left' => '👤',
+        'application_new' => '📝',
+        'order_new' => '🧾',
+    ];
+
+    private $bot;
+
+    // Уведомления, ждущие окончания ответа
+    private $pending = [];
+
+    private $responseSent = false;
+
+    // Фамилии и инициалы сторон: одно соглашение — один запрос за отправку
+    private $partyNames = [];
+
+    public function __construct(TelegramBot $bot)
+    {
+        $this->bot = $bot;
+    }
+
+    /* ---------- Профиль ---------- */
+
+    /**
+     * Блок Telegram в профиле: null — бот выключен на сервере.
+     * Язык сообщений следует за языком сайта, на котором человек открыл профиль.
+     */
+    public function forProfile(User $user, string $lang): ?array
+    {
+        if (!$this->bot->enabled()) {
+            return null;
+        }
+
+        $link = DB::table('telegram_links')->where('user_id', $user->user_id)->first();
+
+        if ($link && $link->lang !== $lang) {
+            DB::table('telegram_links')->where('id', $link->id)->update(['lang' => $lang, 'updated_at' => now()]);
+        }
+
+        return [
+            'linked' => (bool) $link,
+            'muted' => $link ? $this->muted($link) : [],
+            'groups' => $this->groupsFor($user),
+        ];
+    }
+
+    // Одноразовая ссылка на бота: код живёт LINK_MINUTES минут
+    public function linkUrl(int $userId, string $lang): string
+    {
+        $code = Str::random(32);
+        Cache::put($this->codeKey($code), ['user_id' => $userId, 'lang' => $lang], now()->addMinutes(self::LINK_MINUTES));
+
+        return 'https://t.me/' . $this->bot->username() . '?start=' . $code;
+    }
+
+    public function setMuted(int $userId, array $groups): void
+    {
+        $groups = array_values(array_intersect(array_keys(self::GROUPS), $groups));
+
+        DB::table('telegram_links')->where('user_id', $userId)
+            ->update(['muted' => $groups ? json_encode($groups) : null, 'updated_at' => now()]);
+    }
+
+    // Отключить в профиле: в чат — прощальное сообщение, чтобы человек понимал, почему бот замолчал
+    public function unlink(int $userId): void
+    {
+        $link = DB::table('telegram_links')->where('user_id', $userId)->first();
+
+        if (!$link) {
+            return;
+        }
+
+        DB::table('telegram_links')->where('id', $link->id)->delete();
+        $this->later(fn () => $this->bot->send($link->chat_id, __('telegram.bot.unlinked', [], $link->lang)));
+    }
+
+    /* ---------- Вебхук ---------- */
+
+    /**
+     * Обновление от Telegram. Возвращает ответ в чат (метод sendMessage в теле ответа вебхука)
+     * или null — отвечать не нужно.
+     */
+    public function handleUpdate(array $update): ?array
+    {
+        // Человек заблокировал бота — больше не пишем
+        $member = $update['my_chat_member'] ?? null;
+
+        if ($member && in_array($member['new_chat_member']['status'] ?? '', ['kicked', 'left'], true)) {
+            $this->unlinkChat($member['chat']['id'] ?? 0);
+
+            return null;
+        }
+
+        $message = $update['message'] ?? null;
+
+        // Только личные сообщения: в группах бот не работает
+        if (!$message || ($message['chat']['type'] ?? '') !== 'private' || empty($message['chat']['id'])) {
+            return null;
+        }
+
+        $chatId = $message['chat']['id'];
+        $text = trim((string) ($message['text'] ?? ''));
+        $lang = $this->chatLang($chatId) ?? (str_starts_with((string) ($message['from']['language_code'] ?? ''), 'kk') ? 'kk' : 'ru');
+
+        if (preg_match('~^/start(?:@\w+)?\s+([A-Za-z0-9]{32})$~', $text, $match)) {
+            $linkedLang = $this->link($match[1], $chatId);
+
+            return $this->reply($chatId, $linkedLang ? 'linked' : 'link_expired', $linkedLang ?? $lang);
+        }
+
+        if (preg_match('~^/stop(?:@\w+)?$~', $text)) {
+            return $this->reply($chatId, $this->unlinkChat($chatId) ? 'stopped' : 'not_linked', $lang);
+        }
+
+        return $this->reply($chatId, $this->chatLang($chatId) ? 'help_linked' : 'help', $lang);
+    }
+
+    /* ---------- Отправка ---------- */
+
+    // Новые строки user_notifications (UserNotifier::insert)
+    public function queue(array $rows): void
+    {
+        if (!$rows || !$this->bot->enabled()) {
+            return;
+        }
+
+        array_push($this->pending, ...$rows);
+
+        if ($this->responseSent || app()->runningInConsole()) {
+            $this->flush();
+        }
+    }
+
+    // Ответ пользователю отправлен: отправить накопленное, дальше — сразу
+    public function flush(): void
+    {
+        $this->responseSent = true;
+        $pending = $this->pending;
+        $this->pending = [];
+
+        foreach ($pending as $item) {
+            try {
+                is_callable($item) ? $item() : $this->deliver($item);
+            } catch (Throwable $e) {
+                Log::warning('Telegram notification failed: ' . class_basename($e));
+            }
+        }
+    }
+
+    // Фамилия и инициалы: «ТЕСТОВ АЙДАР СЕРИКОВИЧ» → «Тестов А. С.»
+    public static function shortName(?string $last, ?string $first, ?string $given): string
+    {
+        $initials = collect([$first, $given])
+            ->map(fn ($name) => trim((string) $name))
+            ->filter()
+            ->map(fn ($name) => mb_strtoupper(mb_substr($name, 0, 1)) . '.')
+            ->implode(' ');
+
+        return trim(mb_convert_case(mb_strtolower(trim((string) $last)), MB_CASE_TITLE) . ' ' . $initials);
+    }
+
+    /* ---------- Внутреннее ---------- */
+
+    private function deliver(array $row): void
+    {
+        $link = DB::table('telegram_links as t')
+            ->join('users as u', 'u.user_id', '=', 't.user_id')
+            ->where('t.user_id', $row['user_id'])
+            ->where('u.status_type_id', 1)
+            ->first(['t.chat_id', 't.lang', 't.muted']);
+
+        if (!$link || in_array($this->group($row['type']), $this->muted($link), true)) {
+            return;
+        }
+
+        $message = $this->message($row, $link->lang);
+
+        if (!$message) {
+            return;
+        }
+
+        [$text, $url] = $message;
+        $button = null;
+
+        // Telegram не принимает в кнопке адрес без https (локальный сайт) — тогда ссылка в тексте
+        if (str_starts_with($url, 'https://')) {
+            $button = ['text' => __('telegram.open', [], $link->lang), 'url' => $url];
+        } else {
+            $text .= "\n" . $url;
+        }
+
+        if ($this->bot->send($link->chat_id, $text, $button) === 403) {
+            $this->unlinkChat($link->chat_id);
+        }
+    }
+
+    // [текст, адрес на сайте] или null — уведомление уже неактуально
+    private function message(array $row, string $lang): ?array
+    {
+        $type = $row['type'];
+
+        if (!$this->group($type)) {
+            return null;
+        }
+
+        $params = [];
+
+        if ($this->group($type) === 'documents') {
+            $uuid = DB::table('agreements')->where('agreement_id', $row['agreement_id'] ?? 0)->value('uuid');
+
+            if (!$uuid) {
+                return null;
+            }
+
+            $params = [
+                'document' => __('telegram.document.' . (($row['document'] ?? null) === 'contract' ? 'contract' : 'agreement'), [], $lang),
+                'parties' => $this->parties((int) $row['agreement_id'], $row['document'] ?? null) ?: '—',
+            ];
+        }
+
+        // Срок подписания договора присоединения; договор уже подписан — писать не о чем
+        if (in_array($type, ['contract_notice', 'contract_reminder'], true)) {
+            $user = User::find($row['user_id']);
+            $notice = $user ? app(JoiningContractNotices::class)->forUser($user) : null;
+
+            if (!$notice) {
+                return null;
+            }
+
+            $params['due'] = \Carbon\Carbon::parse($notice['due'])->format('d.m.Y');
+        }
+
+        $lines = [(self::ICONS[$type] ?? '🔔') . ' ' . __("telegram.types.$type.title", [], $lang)];
+        $text = __("telegram.types.$type.text", $params, $lang);
+
+        if ($text !== "telegram.types.$type.text" && $text !== '') {
+            $lines[] = $text;
+        }
+
+        return [implode("\n", $lines), $this->url($type, $uuid ?? null)];
+    }
+
+    private function url(string $type, ?string $uuid): string
+    {
+        $paths = [
+            'catalog_invite' => '/dashboard/profile?catalog=open',
+            'mediator_left' => '/dashboard/users',
+            'application_new' => '/dashboard/applications',
+            'order_new' => '/dashboard/orders',
+            'order_paid' => '/dashboard?signatures=open',
+            'order_cancelled' => '/dashboard?signatures=open',
+        ];
+
+        if ($uuid) {
+            $path = '/dashboard?open=' . $uuid;
+        } elseif (str_starts_with($type, 'contract_')) {
+            $path = '/dashboard/profile?contract=open';
+        } elseif (str_starts_with($type, 'application_') && $type !== 'application_new') {
+            $path = '/dashboard/profile';
+        } else {
+            $path = $paths[$type] ?? '/dashboard';
+        }
+
+        return rtrim((string) config('app.frontend_url'), '/') . $path;
+    }
+
+    // Стороны документа (без медиатора): договора медиации или соглашения
+    private function parties(int $agreementId, ?string $document): string
+    {
+        $key = $agreementId . ':' . $document;
+
+        if (!isset($this->partyNames[$key])) {
+            $contract = DB::table('mediation_contract_parties as p')
+                ->join('mediation_contracts as c', 'c.mediation_contract_id', '=', 'p.mediation_contract_id')
+                ->join('users as u', 'u.user_id', '=', 'p.user_id')
+                ->where('c.agreement_id', $agreementId)->where('p.is_mediator', 0)
+                ->orderBy('p.id')->get(['u.last_name', 'u.first_name', 'u.given_name']);
+
+            $agreement = DB::table('agreement_parties as p')
+                ->join('users as u', 'u.user_id', '=', 'p.user_id')
+                ->where('p.agreement_id', $agreementId)->where('p.is_mediator', 0)
+                ->orderBy('p.id')->get(['u.last_name', 'u.first_name', 'u.given_name']);
+
+            $rows = $document === 'contract' ? ($contract->isNotEmpty() ? $contract : $agreement)
+                : ($agreement->isNotEmpty() ? $agreement : $contract);
+
+            $this->partyNames[$key] = $rows
+                ->map(fn ($row) => self::shortName($row->last_name, $row->first_name, $row->given_name))
+                ->filter()->unique()->implode(', ');
+        }
+
+        return $this->partyNames[$key];
+    }
+
+    private function group(string $type): ?string
+    {
+        foreach (self::GROUPS as $group => $types) {
+            if (in_array($type, $types, true)) {
+                return $group;
+            }
+        }
+
+        return null;
+    }
+
+    // Какие группы показать в профиле: только те, что человеку вообще приходят
+    private function groupsFor(User $user): array
+    {
+        $groups = ['documents'];
+
+        if ($user->hasRole('mediator') || DB::table('mediator_applications')->where('user_id', $user->user_id)->exists()) {
+            array_push($groups, 'mediator', 'payments');
+        }
+
+        if ($user->hasRole('super_admin')) {
+            $groups[] = 'team';
+        }
+
+        return $groups;
+    }
+
+    private function muted($link): array
+    {
+        return $link->muted ? (json_decode($link->muted, true) ?: []) : [];
+    }
+
+    // Код из ссылки: одноразовый. Возвращает язык сообщений или null — код устарел
+    private function link(string $code, $chatId): ?string
+    {
+        $data = Cache::pull($this->codeKey($code));
+
+        if (!$data || !DB::table('users')->where('user_id', $data['user_id'])->where('status_type_id', 1)->exists()) {
+            return null;
+        }
+
+        $now = now();
+        $values = ['chat_id' => $chatId, 'lang' => $data['lang'], 'updated_at' => $now];
+
+        if (DB::table('telegram_links')->where('user_id', $data['user_id'])->exists()) {
+            DB::table('telegram_links')->where('user_id', $data['user_id'])->update($values);
+        } else {
+            DB::table('telegram_links')->insert($values + ['user_id' => $data['user_id'], 'created_at' => $now]);
+        }
+
+        return $data['lang'];
+    }
+
+    private function unlinkChat($chatId): int
+    {
+        return DB::table('telegram_links')->where('chat_id', $chatId)->delete();
+    }
+
+    private function chatLang($chatId): ?string
+    {
+        return DB::table('telegram_links')->where('chat_id', $chatId)->value('lang');
+    }
+
+    private function reply($chatId, string $key, string $lang): array
+    {
+        return ['method' => 'sendMessage', 'chat_id' => $chatId, 'text' => __("telegram.bot.$key", [], $lang)];
+    }
+
+    private function later(callable $callback): void
+    {
+        $this->pending[] = $callback;
+
+        if ($this->responseSent || app()->runningInConsole()) {
+            $this->flush();
+        }
+    }
+
+    private function codeKey(string $code): string
+    {
+        return 'telegram:link:' . hash('sha256', $code);
+    }
+}

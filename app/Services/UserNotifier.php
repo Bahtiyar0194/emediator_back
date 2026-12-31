@@ -13,6 +13,7 @@ use Illuminate\Support\Facades\Log;
  * Получатели — все участники соглашения: инициатор, стороны соглашения и договора
  * медиации, их представители и медиатор. Тот, кто совершил действие, уведомления не получает.
  * Сбой здесь не мешает сохранению и подписанию: ошибка пишется в лог.
+ * Подключившим бота — копия в Telegram (TelegramNotifier).
  */
 class UserNotifier
 {
@@ -92,6 +93,41 @@ class UserNotifier
         ], $recipientIds));
     }
 
+    // Новая заявка медиатора — владельцу и главным администраторам (они её проверяют)
+    public function applicationNew(int $applicantId): void
+    {
+        $this->toTeam('application_new', $applicantId);
+    }
+
+    // Решение по заявке: application_approved, application_returned, application_rejected
+    public function applicationDecision(int $userId, string $type): void
+    {
+        $this->insert([['user_id' => $userId, 'type' => $type, 'created_at' => now()]]);
+    }
+
+    // Новый заказ подписей — тем, кто подтверждает оплату
+    public function orderNew(int $buyerId): void
+    {
+        $this->toTeam('order_new', $buyerId);
+    }
+
+    // Заказ одобрен или отменён администратором: order_paid, order_cancelled
+    public function orderDecision(int $userId, string $type): void
+    {
+        $this->insert([['user_id' => $userId, 'type' => $type, 'created_at' => now()]]);
+    }
+
+    // Владелец и главные администраторы, кроме $except
+    public function teamIds(int $except): array
+    {
+        return DB::table('users_roles as r')
+            ->join('users as u', 'u.user_id', '=', 'r.user_id')
+            ->whereIn('r.role_type_id', [1, 5])
+            ->where('u.status_type_id', 1)
+            ->where('u.user_id', '<>', $except)
+            ->distinct()->pluck('u.user_id')->map(fn ($id) => (int) $id)->all();
+    }
+
     // Договор подписан — уведомления о нём прочитаны
     public function markJoiningContractRead(int $userId): void
     {
@@ -165,10 +201,22 @@ class UserNotifier
         ];
     }
 
+    private function toTeam(string $type, int $actorId): void
+    {
+        try {
+            $this->insert(array_map(fn ($id) => [
+                'user_id' => $id, 'type' => $type, 'actor_id' => $actorId, 'created_at' => now(),
+            ], $this->teamIds($actorId)));
+        } catch (\Throwable $e) {
+            Log::warning('User notification failed: ' . $e->getMessage(), ['type' => $type]);
+        }
+    }
+
     private function insert(array $rows): void
     {
         if ($rows) {
             DB::table('user_notifications')->insert($rows);
+            app(TelegramNotifier::class)->queue($rows);
         }
     }
 

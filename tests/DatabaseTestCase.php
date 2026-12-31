@@ -63,6 +63,7 @@ abstract class DatabaseTestCase extends TestCase
             'app.frontend_url' => 'https://emediator.test',
             'constants.sigex_api' => FakeSigex::API,
             'monitoring.telegram_token' => null,
+            'telegram.token' => null,
         ]);
 
         $this->sigex = FakeSigex::fake();

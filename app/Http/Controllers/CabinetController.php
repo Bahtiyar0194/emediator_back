@@ -5,6 +5,8 @@ namespace App\Http\Controllers;
 use App\Models\Language;
 use App\Models\User;
 use App\Services\ErrorAlerts;
+use App\Services\UserNotifier;
+use App\Services\TelegramNotifier;
 use App\Services\JoiningContractNotices;
 use App\Services\JoiningContracts;
 use App\Services\LocationService;
@@ -55,6 +57,8 @@ class CabinetController extends Controller
             'catalog' => app(MediatorCatalog::class)->forProfile($user),
             // Завершить деятельность (пункт 10.2): null — кнопки нет; иначе незавершённые документы
             'leave' => app(MediatorLeaving::class)->forProfile($user, $this->language($request)),
+            // Уведомления в Telegram: null — бот на сервере не настроен
+            'telegram' => app(TelegramNotifier::class)->forProfile($user, $request->lang === 'kk' ? 'kk' : 'ru'),
             'has_certificate' => (bool) $this->applications->currentCertificate($user->user_id),
             'languages' => MediatorApplications::LANGUAGES,
             'specializations' => MediatorApplications::SPECIALIZATIONS,
@@ -148,6 +152,7 @@ class CabinetController extends Controller
         }
 
         $this->notifyAdmin($result['id']);
+        app(UserNotifier::class)->applicationNew((int) $userId);
 
         return response()->json($result, 200);
     }

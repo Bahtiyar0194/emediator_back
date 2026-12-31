@@ -74,7 +74,8 @@ class MediatorLeaving
                 ->where(fn ($q) => $q->where('type', 'like', 'contract\\_%')->orWhere('type', 'catalog_invite'))
                 ->whereNull('read_at')->update(['read_at' => now()]);
 
-            app(UserNotifier::class)->mediatorLeft($userId, $this->teamIds($userId));
+            $notifier = app(UserNotifier::class);
+            $notifier->mediatorLeft($userId, $notifier->teamIds($userId));
         });
 
         app(MediatorCatalog::class)->forget();
@@ -135,16 +136,5 @@ class MediatorLeaving
             ])
             ->values()
             ->all();
-    }
-
-    // Кому сообщить: владелец и главные администраторы
-    private function teamIds(int $except): array
-    {
-        return DB::table('users_roles as r')
-            ->join('users as u', 'u.user_id', '=', 'r.user_id')
-            ->whereIn('r.role_type_id', [1, 5])
-            ->where('u.status_type_id', 1)
-            ->where('u.user_id', '<>', $except)
-            ->distinct()->pluck('u.user_id')->map(fn ($id) => (int) $id)->all();
     }
 }

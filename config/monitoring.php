@@ -3,8 +3,9 @@
 // Уведомления о сбоях (scripts/MONITORING.md). Пустые значения — уведомления выключены
 return [
 
-    // Бот, который пишет об ошибках приложения
-    'telegram_token' => env('ALERT_TELEGRAM_TOKEN'),
+    // Бот @emediator_bot: он же присылает уведомления пользователям (config/telegram.php).
+    // ALERT_TELEGRAM_TOKEN — прежнее имя, пока на сервере не переименовано
+    'telegram_token' => env('TELEGRAM_TOKEN', env('ALERT_TELEGRAM_TOKEN')),
     'telegram_chat_id' => env('ALERT_TELEGRAM_CHAT_ID'),
 
     // Адрес проверки healthchecks.io: monitor:site отмечается здесь, пока сайт работает

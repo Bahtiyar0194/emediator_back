@@ -259,12 +259,12 @@ class MediatorApplications
 
             if (JoiningContracts::enabled() && !$user->hasRole('mediator')) {
                 $this->close($id, self::SIGNING, $adminId);
-
-                return null;
+            } else {
+                $this->activate($row, $user);
+                $this->close($id, self::APPROVED, $adminId);
             }
 
-            $this->activate($row, $user);
-            $this->close($id, self::APPROVED, $adminId);
+            app(UserNotifier::class)->applicationDecision((int) $row->user_id, 'application_approved');
 
             return null;
         });
@@ -308,6 +308,7 @@ class MediatorApplications
             }
 
             $this->close($id, $status, $adminId, $comment);
+            app(UserNotifier::class)->applicationDecision((int) $row->user_id, 'application_' . $status);
 
             return null;
         });

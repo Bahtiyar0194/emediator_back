@@ -18,6 +18,7 @@ use App\Http\Controllers\JoiningContractController;
 use App\Http\Controllers\MediatorApplicationController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\OperatorDetailsController;
+use App\Http\Controllers\TelegramController;
 /*
 |--------------------------------------------------------------------------
 | API Routes
@@ -42,6 +43,10 @@ Route::group([
     // Каталог медиаторов на главной: без входа; телефон — по кнопке, с отдельным лимитом
     Route::get('/catalog/mediators', [CatalogController::class, 'index']);
     Route::get('/catalog/mediators/{id}/phone', [CatalogController::class, 'phone'])->whereNumber('id')->middleware('throttle:20,1');
+
+    // Вебхук бота уведомлений: Telegram шлёт с нескольких адресов за всех людей — свой лимит
+    Route::post('/telegram/webhook', [TelegramController::class, 'webhook'])
+        ->withoutMiddleware('throttle:api')->middleware('throttle:600,1')->name('telegram.webhook');
 
     Route::group([
         'prefix' => 'auth'
@@ -162,6 +167,12 @@ Route::group([
         Route::post('/leave', [CabinetController::class, 'leave'])->middleware('throttle:5,1');
         Route::post('/avatar', [CabinetController::class, 'uploadAvatar'])->middleware('throttle:10,1');
         Route::post('/avatar/delete', [CabinetController::class, 'deleteAvatar']);
+
+        // Уведомления в Telegram
+        Route::get('/telegram', [TelegramController::class, 'show']);
+        Route::post('/telegram/link', [TelegramController::class, 'link'])->middleware('throttle:10,1');
+        Route::post('/telegram/settings', [TelegramController::class, 'settings'])->middleware('throttle:30,1');
+        Route::post('/telegram/unlink', [TelegramController::class, 'unlink'])->middleware('throttle:10,1');
     });
 
     // Договор присоединения медиатора: подписывает он сам, смотрит ещё и главный администратор
