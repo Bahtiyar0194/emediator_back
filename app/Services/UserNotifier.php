@@ -63,9 +63,17 @@ class UserNotifier
             $actorId = $signerIds[0];
             $rows = [];
 
+            // Соглашение подписано всеми — подписавшим за стороны: «подписано, оцените медиатора».
+            // Им же, если последним подписал кто-то из них: иначе просьба оценить потеряется
+            $raters = $completed && $mode === 'agreement' ? app(MediatorRatings::class)->open((int) $agreement->agreement_id) : [];
+
             foreach ($this->participants($agreement, $signerIds) as $userId) {
-                $type = $completed ? 'completed' : ($turn === $userId ? 'your_turn' : 'signed');
+                $type = $completed ? (in_array($userId, $raters, true) ? 'completed_rate' : 'completed') : ($turn === $userId ? 'your_turn' : 'signed');
                 $rows[] = $this->row($userId, $type, $agreement, $mode, $actorId);
+            }
+
+            foreach (array_intersect($signerIds, $raters) as $userId) {
+                $rows[] = $this->row($userId, 'completed_rate', $agreement, $mode, $actorId);
             }
 
             $this->insert($rows);

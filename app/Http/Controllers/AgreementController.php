@@ -21,6 +21,7 @@ use App\Models\CustomMediationContractTemplate;
 use App\Models\MediationContract;
 use App\Models\MediationContractParty;
 use App\Services\SignatureBalance;
+use App\Services\MediatorRatings;
 use App\Services\SigexDocuments;
 
 use Illuminate\Support\Facades\Http;
@@ -743,7 +744,9 @@ class AgreementController extends Controller
 
         return response()->json([
             'agreement' => $agreement,
-            'contract' => $contract
+            'contract' => $contract,
+            // Оценка медиатора: null — этому человеку оценивать нечего, stars = null — ещё не оценил
+            'rating' => app(MediatorRatings::class)->forAgreement((int) $agreement->agreement_id, (int) auth()->user()->user_id),
         ], 200); 
     }
 

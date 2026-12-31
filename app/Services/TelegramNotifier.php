@@ -26,7 +26,7 @@ class TelegramNotifier
 
     // Группы, которые человек может выключить в профиле
     const GROUPS = [
-        'documents' => ['created', 'updated', 'signed', 'completed', 'your_turn'],
+        'documents' => ['created', 'updated', 'signed', 'completed', 'completed_rate', 'your_turn'],
         'mediator' => [
             'contract_notice', 'contract_reminder', 'contract_overdue', 'catalog_invite',
             'application_approved', 'application_returned', 'application_rejected',
@@ -40,6 +40,7 @@ class TelegramNotifier
         'updated' => '✏️',
         'signed' => '🖊',
         'completed' => '✅',
+        'completed_rate' => '✅',
         'your_turn' => '❗',
         'contract_notice' => '📝',
         'contract_reminder' => '⏰',
@@ -311,7 +312,7 @@ class TelegramNotifier
 
         // Telegram не принимает в кнопке адрес без https (локальный сайт) — тогда ссылка в тексте
         if (str_starts_with($url, 'https://')) {
-            $button = ['text' => __('telegram.open', [], $link->lang), 'url' => $url];
+            $button = ['text' => __($row['type'] === 'completed_rate' ? 'telegram.rate' : 'telegram.open', [], $link->lang), 'url' => $url];
         } else {
             $text .= "\n" . $url;
         }

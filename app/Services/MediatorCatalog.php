@@ -48,8 +48,11 @@ class MediatorCatalog
             $rows = $this->order($rows, now()->toDateString());
 
             $cities = $this->cities($rows->pluck('location_id')->filter()->unique()->all(), $language);
+            $ratings = app(MediatorRatings::class)->summaries($rows->pluck('user_id')->map(fn ($id) => (int) $id)->all());
 
-            return $rows->map(function ($row) use ($cities) {
+            return $rows->map(function ($row) use ($cities, $ratings) {
+                $rating = $ratings[(int) $row->user_id] ?? null;
+
                 return [
                     'id' => (int) $row->id,
                     'name' => trim(implode(' ', array_filter([$row->last_name, $row->first_name, $row->given_name]))),
@@ -65,6 +68,8 @@ class MediatorCatalog
                     'specializations' => json_decode((string) $row->specializations, true) ?: [],
                     'about' => $row->about,
                     'mediations' => (int) $row->mediations,
+                    // Средняя оценка — от MIN_SHOWN оценок (пункт 8.6), иначе null
+                    'rating' => $rating && $rating['average'] !== null ? $rating : null,
                 ];
             })->values()->all();
         });
@@ -124,6 +129,9 @@ class MediatorCatalog
             'visible' => (bool) $mediator->catalog_visible,
             'listed' => !$missing,
             'missing' => $missing,
+            // Свои оценки: число всегда, средняя — от MediatorRatings::MIN_SHOWN
+            'rating' => app(MediatorRatings::class)->summary((int) $user->user_id),
+            'rating_min' => MediatorRatings::MIN_SHOWN,
         ];
     }
 

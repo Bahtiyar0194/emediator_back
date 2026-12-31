@@ -132,6 +132,31 @@ class MediatorCatalogTest extends DatabaseTestCase
         $this->assertSame($idOf($owner), $ids[4]);
     }
 
+    // Средняя оценка в карточке — от трёх оценок (пункт 8.6); на порядок не влияет (пункт 8.5)
+    public function test_rating_is_shown_from_three_ratings()
+    {
+        $rated = $this->listedMediator(self::USER);
+        $few = $this->listedMediator(self::SECOND);
+        $rater = $this->createUser(self::STRANGER);
+
+        $this->signedAgreements($rated, 4);
+        $this->signedAgreements($few, 2);
+
+        foreach (DB::table('agreement_parties')->where('is_mediator', 1)->get() as $i => $party) {
+            DB::table('mediator_ratings')->insert([
+                'agreement_id' => $party->agreement_id, 'mediator_id' => $party->user_id, 'rater_id' => $rater->user_id,
+                'stars' => [5, 5, 4, 2, 1, 1][$i], 'rated_at' => now(),
+                // Исключённая оценка не считается
+                'excluded_at' => $i === 3 ? now() : null,
+            ]);
+        }
+
+        $rows = collect($this->catalog())->keyBy('name');
+
+        $this->assertSame(['count' => 3, 'average' => 4.7], $rows['Тестов Айдар Серикович']['rating']);
+        $this->assertNull($rows['Примерова Алия Маратовна']['rating']);
+    }
+
     public function test_ties_are_shuffled_daily_and_stable_within_a_day()
     {
         $catalog = app(MediatorCatalog::class);

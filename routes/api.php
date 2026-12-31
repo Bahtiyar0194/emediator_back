@@ -5,6 +5,7 @@ use Illuminate\Support\Facades\Route;
 
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\UserController;
+use App\Http\Controllers\RatingController;
 use App\Http\Controllers\LocationController;
 use App\Http\Controllers\DocumentController;
 use App\Http\Controllers\ReportController;
@@ -126,8 +127,18 @@ Route::group([
             Route::post('/save', [AgreementController::class, 'save']);
             Route::post('/sign/{uuid}', [AgreementController::class, 'sign']);
             Route::post('/get/{uuid}', [AgreementController::class, 'get_agreement']);
+            Route::post('/rate/{uuid}', [RatingController::class, 'rate'])->middleware('throttle:20,1');
             Route::get('/cms/{type}/{uuid}', [AgreementController::class, 'get_cms_file']);
         });
+    });
+
+    // Оценки медиаторов: проверка и исключение (пункт 8.7) — владелец и главный администратор
+    Route::group([
+        'prefix' => 'ratings',
+        'middleware' => ['auth:sanctum', 'super_admin'],
+    ], function ($router) {
+        Route::get('/user/{user_id}', [RatingController::class, 'forUser'])->whereNumber('user_id');
+        Route::post('/{id}/exclude', [RatingController::class, 'exclude'])->whereNumber('id');
     });
 
     // Пакеты подписей: свой баланс — любому вошедшему, пакеты пользователей и начисления — только главный администратор
