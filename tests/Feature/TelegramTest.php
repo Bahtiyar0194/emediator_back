@@ -83,7 +83,7 @@ class TelegramTest extends DatabaseTestCase
         $this->webhook($this->message(777, "/start $code"))->assertJson(['text' => __('telegram.bot.link_expired', [], 'ru')]);
         $this->assertSame(1, DB::table('telegram_links')->count());
 
-        $this->webhook($this->message(555, 'привет'))->assertJson(['text' => __('telegram.bot.help_linked', [], 'kk')]);
+        $this->assertStringStartsWith(__('telegram.menu_text.help', [], 'kk'), $this->webhook($this->message(555, 'привет'))->json('text'));
         $this->webhook($this->message(555, '/stop'))->assertJson(['text' => __('telegram.bot.stopped', [], 'kk')]);
         $this->assertSame(0, DB::table('telegram_links')->count());
         $this->webhook($this->message(555, 'привет'))->assertJson(['text' => __('telegram.bot.help', [], 'ru')]);
@@ -203,6 +203,93 @@ class TelegramTest extends DatabaseTestCase
         $other = DB::table('signature_orders')->orderByDesc('id')->value('id');
         $this->loginAs(self::ADMIN)->postJson("/api/v1/billing/orders/$other/cancel", ['lang' => 'ru'])->assertOk();
         $this->assertStringContainsString(__('telegram.types.order_cancelled.title', [], 'ru'), $this->to(3003)[2][1]);
+    }
+
+    private function press(int $chatId, string $data): \Illuminate\Testing\TestResponse
+    {
+        return $this->webhook(['update_id' => 2, 'callback_query' => [
+            'id' => 'q1', 'data' => $data, 'from' => ['id' => $chatId],
+            'message' => ['message_id' => 77, 'chat' => ['id' => $chatId, 'type' => 'private']],
+        ]]);
+    }
+
+    public function test_menu_commands()
+    {
+        $mediator = $this->createMediator();
+        $this->createUser(self::USER);
+        $this->createUser(self::SECOND);
+        $this->connect(self::SECOND, 2002);
+        $this->connect(self::MEDIATOR, 3003);
+
+        $uuid = $this->loginAs(self::USER)
+            ->postJson('/api/v1/agreement/save', $this->form($mediator->user_id))->assertOk()->json('uuid');
+        $this->app['auth']->forgetGuards();
+        $this->flushHeaders();
+
+        // Стороне — и соглашение, и договор; медиатору пока ничего: он подписывает последним
+        $sign = $this->webhook($this->message(2002, '/sign'))->assertOk();
+        $this->assertStringContainsString(__('telegram.menu_text.sign_title', ['count' => 2], 'ru'), $sign->json('text'));
+        $this->assertStringContainsString('Стороны: Тестов А. С., Примерова А. М.', $sign->json('text'));
+        $this->assertSame("https://emediator.test/dashboard?open=$uuid", $sign->json('reply_markup.inline_keyboard.0.0.url'));
+        $this->assertSame(__('telegram.menu_text.sign_none', [], 'ru'), $this->webhook($this->message(3003, '/sign'))->json('text'));
+
+        $this->sign($uuid, 'contract', self::USER)->assertOk();
+        $this->sign($uuid, 'contract', self::SECOND)->assertOk();
+        $this->app['auth']->forgetGuards();
+        $this->flushHeaders();
+        $this->assertStringContainsString(__('telegram.menu_text.sign_title', ['count' => 1], 'ru'), $this->webhook($this->message(2002, '/sign'))->json('text'));
+        $this->assertStringContainsString(__('telegram.document.contract', [], 'ru'), $this->webhook($this->message(3003, '/sign'))->json('text'));
+
+        // Пакет подписей — медиатору; стороне подписание бесплатно
+        $this->assertStringStartsWith(__('telegram.menu_text.balance', ['balance' => 3, 'open' => 1], 'ru'), $this->webhook($this->message(3003, '/balance'))->json('text'));
+        $this->assertSame(__('telegram.menu_text.balance_free', [], 'ru'), $this->webhook($this->message(2002, '/balance'))->json('text'));
+
+        $this->assertSame('https://emediator.test/dashboard', $this->webhook($this->message(2002, '/cabinet@emediator_bot'))->json('reply_markup.inline_keyboard.0.0.url'));
+
+        // Не подключённому чату команды не отвечают ничем, кроме подсказки
+        $this->assertSame(__('telegram.bot.help', [], 'ru'), $this->webhook($this->message(9009, '/sign'))->json('text'));
+    }
+
+    public function test_settings_and_language_buttons()
+    {
+        $this->createMediator();
+        $this->connect(self::MEDIATOR, 3003);
+
+        $settings = $this->webhook($this->message(3003, '/settings'))->assertOk();
+        $this->assertSame(['g:documents', 'g:mediator', 'g:payments'], array_column(array_merge(...$settings->json('reply_markup.inline_keyboard')), 'callback_data'));
+        $this->assertSame('✅ ' . __('telegram.groups.documents', [], 'ru'), $settings->json('reply_markup.inline_keyboard.0.0.text'));
+
+        $this->press(3003, 'g:documents')->assertOk()
+            ->assertJson(['method' => 'editMessageReplyMarkup', 'chat_id' => 3003, 'message_id' => 77])
+            ->assertJsonPath('reply_markup.inline_keyboard.0.0.text', '⬜ ' . __('telegram.groups.documents', [], 'ru'));
+        $this->assertSame('["documents"]', DB::table('telegram_links')->value('muted'));
+        $this->assertSame(['answerCallbackQuery', ['callback_query_id' => 'q1']], $this->bot->calls[0]);
+
+        // Группа администраторов медиатору не положена; чужой чат — без последствий
+        $this->press(3003, 'g:team')->assertOk()->assertExactJson(['ok' => true]);
+        $this->press(4004, 'g:documents')->assertOk()->assertExactJson(['ok' => true]);
+        $this->press(3003, 'g:documents');
+        $this->assertNull(DB::table('telegram_links')->value('muted'));
+
+        $this->press(3003, 'l:kk')->assertJson(['method' => 'editMessageText', 'text' => __('telegram.menu_text.lang_done', [], 'kk')]);
+        $this->assertSame('kk', DB::table('telegram_links')->value('lang'));
+    }
+
+    public function test_webhook_command_registers_address_and_menu()
+    {
+        config(['telegram.token' => 'x', 'telegram.username' => 'emediator_test_bot', 'monitoring.api_url' => 'https://api.emediator.test/']);
+
+        $this->artisan('telegram:webhook')->assertExitCode(0);
+
+        [$method, $params] = $this->bot->calls[0];
+        $this->assertSame('setWebhook', $method);
+        $this->assertSame('https://api.emediator.test/api/v1/telegram/webhook', $params['url']);
+        $this->assertSame(['message', 'callback_query', 'my_chat_member'], $params['allowed_updates']);
+
+        $menus = array_values(array_filter($this->bot->calls, fn ($call) => $call[0] === 'setMyCommands'));
+        $this->assertSame(['cabinet', 'sign', 'balance', 'settings', 'lang', 'help', 'stop'], array_column($menus[0][1]['commands'], 'command'));
+        $this->assertSame('Открыть кабинет', $menus[0][1]['commands'][0]['description']);
+        $this->assertSame('kk', $menus[1][1]['language_code']);
     }
 
     public function test_short_name()

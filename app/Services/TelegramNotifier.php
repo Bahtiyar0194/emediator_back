@@ -142,6 +142,11 @@ class TelegramNotifier
             return null;
         }
 
+        // Нажатие кнопки под сообщением бота (настройки, язык)
+        if (isset($update['callback_query'])) {
+            return app(TelegramCommands::class)->callback($update['callback_query']);
+        }
+
         $message = $update['message'] ?? null;
 
         // Только личные сообщения: в группах бот не работает
@@ -163,7 +168,27 @@ class TelegramNotifier
             return $this->reply($chatId, $this->unlinkChat($chatId) ? 'stopped' : 'not_linked', $lang);
         }
 
-        return $this->reply($chatId, $this->chatLang($chatId) ? 'help_linked' : 'help', $lang);
+        // Остальные команды — только подключённым: бот должен знать, чей это чат
+        $link = $this->chatLink($chatId);
+
+        if (!$link) {
+            return $this->reply($chatId, 'help', $lang);
+        }
+
+        $command = preg_match('~^/(\w+)(?:@\w+)?$~', $text, $match) ? $match[1] : 'help';
+
+        return app(TelegramCommands::class)->handle($chatId, $command, $link);
+    }
+
+    // Подключённая к чату учётная запись (последняя, если их несколько)
+    public function chatLink($chatId)
+    {
+        return DB::table('telegram_links as t')
+            ->join('users as u', 'u.user_id', '=', 't.user_id')
+            ->where('t.chat_id', $chatId)
+            ->where('u.status_type_id', 1)
+            ->orderByDesc('t.updated_at')
+            ->first(['t.id', 't.user_id', 't.chat_id', 't.lang', 't.muted']);
     }
 
     /* ---------- Отправка ---------- */
@@ -312,11 +337,17 @@ class TelegramNotifier
             $path = $paths[$type] ?? '/dashboard';
         }
 
+        return self::site($path);
+    }
+
+    // Адрес страницы сайта
+    public static function site(string $path): string
+    {
         return rtrim((string) config('app.frontend_url'), '/') . $path;
     }
 
     // Стороны документа (без медиатора): договора медиации или соглашения
-    private function parties(int $agreementId, ?string $document): string
+    public function parties(int $agreementId, ?string $document): string
     {
         $key = $agreementId . ':' . $document;
 
@@ -355,7 +386,7 @@ class TelegramNotifier
     }
 
     // Какие группы показать в профиле: только те, что человеку вообще приходят
-    private function groupsFor(User $user): array
+    public function groupsFor(User $user): array
     {
         $groups = ['documents'];
 
@@ -370,7 +401,7 @@ class TelegramNotifier
         return $groups;
     }
 
-    private function muted($link): array
+    public function muted($link): array
     {
         return $link->muted ? (json_decode($link->muted, true) ?: []) : [];
     }

@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Services\TelegramBot;
+use App\Services\TelegramCommands;
 use Illuminate\Console\Command;
 
 // Сообщить Telegram адрес вебхука бота уведомлений. Запускать после смены адреса API или секрета
@@ -44,7 +45,7 @@ class TelegramWebhook extends Command
         $result = $bot->call('setWebhook', [
             'url' => $url,
             'secret_token' => $secret,
-            'allowed_updates' => ['message', 'my_chat_member'],
+            'allowed_updates' => ['message', 'callback_query', 'my_chat_member'],
             'drop_pending_updates' => true,
         ]);
 
@@ -52,12 +53,18 @@ class TelegramWebhook extends Command
             return 1;
         }
 
-        // Подсказка команд в меню бота
-        foreach (['ru' => 'Отключить уведомления', 'kk' => 'Хабарландыруларды өшіру'] as $lang => $text) {
+        // Меню бота: по-русски для всех, по-казахски — у кого Telegram на казахском
+        foreach (['ru', 'kk'] as $lang) {
             $bot->call('setMyCommands', [
-                'commands' => [['command' => 'stop', 'description' => $text]],
+                'commands' => array_map(fn ($command) => [
+                    'command' => $command,
+                    'description' => __("telegram.menu.$command", [], $lang),
+                ], TelegramCommands::MENU),
             ] + ($lang === 'ru' ? [] : ['language_code' => $lang]));
         }
+
+        // Кнопка слева от поля ввода открывает это меню
+        $bot->call('setChatMenuButton', ['menu_button' => ['type' => 'commands']]);
 
         $this->info("Webhook: $url");
 
