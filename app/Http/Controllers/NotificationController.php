@@ -3,7 +3,10 @@
 namespace App\Http\Controllers;
 
 use App\Models\Language;
+use App\Services\AwaitingSignatures;
 use App\Services\JoiningContractNotices;
+use App\Services\MediatorApplications;
+use App\Services\SignatureOrders;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -52,9 +55,21 @@ class NotificationController extends Controller
                 'created_at' => $row->created_at ? \Carbon\Carbon::parse($row->created_at)->toIso8601String() : null,
             ]);
 
+        $awaiting = app(AwaitingSignatures::class);
+        // Заказы и заявки проверяют владелец и главный администратор (hasRole('super_admin') — оба)
+        $team = auth()->user()->hasRole('super_admin');
+
         return response()->json([
             'unread' => DB::table('user_notifications')->where('user_id', $userId)->whereNull('read_at')->count(),
             'items' => $items,
+            // Меню кабинета: число документов, ждущих подписи, и точка у «Моего профиля»
+            'menu' => [
+                'sign' => count($awaiting->documents($userId)),
+                'profile' => $awaiting->profileNeedsAction(auth()->user()),
+                // null — пунктов «Заказы подписей» и «Заявки медиаторов» в меню нет
+                'orders' => $team ? app(SignatureOrders::class)->pendingCount() : null,
+                'applications' => $team ? app(MediatorApplications::class)->pendingCount() : null,
+            ],
         ]);
     }
 

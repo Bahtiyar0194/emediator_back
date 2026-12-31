@@ -2,7 +2,6 @@
 
 namespace App\Services;
 
-use App\Models\Agreement;
 use App\Models\OperatorDetails;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
@@ -19,8 +18,6 @@ class TelegramCommands
     const MENU = ['cabinet', 'sign', 'balance', 'settings', 'lang', 'help', 'stop'];
 
     const SIGN_LIMIT = 10;
-
-    const STATUS_SIGNED = 13;
 
     private $notifier;
 
@@ -110,7 +107,7 @@ class TelegramCommands
 
     private function sign($chatId, ?User $user, string $lang): array
     {
-        $documents = $user ? $this->awaiting((int) $user->user_id) : [];
+        $documents = $user ? app(AwaitingSignatures::class)->documents((int) $user->user_id) : [];
 
         if (!$documents) {
             return $this->message($chatId, __('telegram.menu_text.sign_none', [], $lang), [[$this->cabinetButton($lang)]]);
@@ -172,45 +169,6 @@ class TelegramCommands
     }
 
     /* ---------- Внутреннее ---------- */
-
-    /**
-     * Документы, которые сейчас ждут подписи человека (сам или как представитель стороны).
-     * Медиатор подписывает последним: пока стороны не подписали, документ в его список не попадает.
-     */
-    private function awaiting(int $userId): array
-    {
-        $contract = DB::table('mediation_contract_parties as p')
-            ->join('mediation_contracts as c', 'c.mediation_contract_id', '=', 'p.mediation_contract_id')
-            ->join('agreements as a', 'a.agreement_id', '=', 'c.agreement_id')
-            ->whereRaw('COALESCE(p.representative_id, p.user_id) = ?', [$userId])
-            ->whereNull('p.sigex_sign_id')
-            ->where('c.status_type_id', '<>', self::STATUS_SIGNED)
-            ->selectRaw("a.agreement_id, a.uuid, a.created_at, p.is_mediator, 'contract' as mode");
-
-        $rows = DB::table('agreement_parties as p')
-            ->join('agreements as a', 'a.agreement_id', '=', 'p.agreement_id')
-            ->whereRaw('COALESCE(p.representative_id, p.user_id) = ?', [$userId])
-            ->whereNull('p.sigex_sign_id')
-            ->where('a.status_type_id', '<>', self::STATUS_SIGNED)
-            ->selectRaw("a.agreement_id, a.uuid, a.created_at, p.is_mediator, 'agreement' as mode")
-            ->unionAll($contract)
-            ->get()
-            ->unique(fn ($row) => $row->agreement_id . ':' . $row->mode)
-            ->sortByDesc('created_at');
-
-        $service = app(AgreementService::class);
-        $documents = [];
-
-        foreach ($rows as $row) {
-            if ((int) $row->is_mediator === 1 && $service->mediatorMustWait($userId, Agreement::find($row->agreement_id), $row->mode)) {
-                continue;
-            }
-
-            $documents[] = ['agreement_id' => (int) $row->agreement_id, 'uuid' => $row->uuid, 'mode' => $row->mode];
-        }
-
-        return $documents;
-    }
 
     private function settingsKeyboard($link, ?User $user): array
     {

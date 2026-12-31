@@ -111,6 +111,33 @@ class NotificationTest extends DatabaseTestCase
         $this->assertSame($this->userId(self::SECOND), (int) DB::table('user_notifications')->value('actor_id'));
     }
 
+    public function test_menu_counters()
+    {
+        $uuid = $this->create();
+        $menu = fn (array $person) => $this->loginAs($person)->getJson('/api/v1/notifications?lang=ru')->assertOk()->json('menu');
+
+        // Стороне — соглашение и договор; медиатору пока ничего: он подписывает последним
+        $this->assertSame(['sign' => 2, 'profile' => false, 'orders' => null, 'applications' => null], $menu(self::SECOND));
+        $this->assertSame(0, $menu(self::MEDIATOR)['sign']);
+
+        $this->sign($uuid, 'contract', self::USER)->assertOk();
+        $this->sign($uuid, 'contract', self::SECOND)->assertOk();
+        $this->assertSame(1, $menu(self::SECOND)['sign']);
+        $this->assertSame(1, $menu(self::MEDIATOR)['sign']);
+
+        // Заявку вернули на доработку — точка у профиля
+        DB::table('mediator_applications')->insert([
+            'user_id' => $this->userId(self::SECOND), 'status' => 'returned', 'data' => encrypt('{}'),
+            'submitted_at' => now(), 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        $this->assertTrue($menu(self::SECOND)['profile']);
+
+        // Владельцу и главному администратору — ещё заказы и заявки на проверке
+        $this->createUser(self::ADMIN, [1, 4]);
+        DB::table('mediator_applications')->where('user_id', $this->userId(self::SECOND))->update(['status' => 'pending']);
+        $this->assertSame(['orders' => 0, 'applications' => 1], array_intersect_key($menu(self::ADMIN), ['orders' => 0, 'applications' => 0]));
+    }
+
     public function test_reading_notifications()
     {
         $first = $this->create();
