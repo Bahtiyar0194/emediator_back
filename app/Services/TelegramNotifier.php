@@ -207,13 +207,17 @@ class TelegramNotifier
         }
 
         if (preg_match('~^/start(?:@\w+)?\s+([A-Za-z0-9]{32})$~', $text, $match)) {
-            $linkedLang = $this->link($match[1], $chatId);
+            $linked = $this->link($match[1], $chatId);
 
-            if ($linkedLang && !empty($message['from'])) {
+            if ($linked && !empty($message['from'])) {
                 $this->rememberAccount($chatId, $message['from']);
             }
 
-            return $this->reply($chatId, $linkedLang ? 'linked' : 'link_expired', $linkedLang ?? $lang);
+            if (!$linked) {
+                return $this->reply($chatId, 'link_expired', $lang);
+            }
+
+            return $this->reply($chatId, $linked['moved'] ? 'linked_moved' : 'linked', $linked['lang']);
         }
 
         if (preg_match('~^/stop(?:@\w+)?$~', $text)) {
@@ -458,8 +462,9 @@ class TelegramNotifier
         return $link->muted ? (json_decode($link->muted, true) ?: []) : [];
     }
 
-    // Код из ссылки: одноразовый. Возвращает язык сообщений или null — код устарел
-    private function link(string $code, $chatId): ?string
+    // Код из ссылки: одноразовый. Возвращает язык сообщений и moved — чат забрали у другого
+    // аккаунта (один чат — один аккаунт, иначе команды бота путаются); null — код устарел
+    private function link(string $code, $chatId): ?array
     {
         $data = Cache::pull($this->codeKey($code));
 
@@ -469,6 +474,7 @@ class TelegramNotifier
 
         $now = now();
         $values = ['chat_id' => $chatId, 'lang' => $data['lang'], 'updated_at' => $now];
+        $moved = DB::table('telegram_links')->where('chat_id', $chatId)->where('user_id', '!=', $data['user_id'])->delete() > 0;
 
         if (DB::table('telegram_links')->where('user_id', $data['user_id'])->exists()) {
             DB::table('telegram_links')->where('user_id', $data['user_id'])->update($values);
@@ -476,7 +482,7 @@ class TelegramNotifier
             DB::table('telegram_links')->insert($values + ['user_id' => $data['user_id'], 'created_at' => $now]);
         }
 
-        return $data['lang'];
+        return ['lang' => $data['lang'], 'moved' => $moved];
     }
 
     private function unlinkChat($chatId): int

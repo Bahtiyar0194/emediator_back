@@ -90,6 +90,32 @@ class TelegramTest extends DatabaseTestCase
         $this->webhook($this->message(555, 'привет'))->assertJson(['text' => __('telegram.bot.help', [], 'ru')]);
     }
 
+    // Один чат — один аккаунт: подключили второй аккаунт — первый отключён, бот говорит об этом
+    public function test_one_chat_serves_one_account()
+    {
+        $this->createUser(self::USER);
+        $this->createUser(self::SECOND);
+
+        $code = function (array $person) {
+            $url = $this->loginAs($person)->postJson('/api/v1/cabinet/telegram/link', ['lang' => 'ru'])->assertOk()->json('url');
+            $this->app['auth']->forgetGuards();
+            $this->flushHeaders();
+
+            return substr($url, strpos($url, '=') + 1);
+        };
+
+        $this->webhook($this->message(555, '/start ' . $code(self::USER)))->assertJson(['text' => __('telegram.bot.linked', [], 'ru')]);
+
+        // Тот же аккаунт подключили заново — ничего не отключалось
+        $this->webhook($this->message(555, '/start ' . $code(self::USER)))->assertJson(['text' => __('telegram.bot.linked', [], 'ru')]);
+
+        $this->webhook($this->message(555, '/start ' . $code(self::SECOND)))->assertJson(['text' => __('telegram.bot.linked_moved', [], 'ru')]);
+        $this->assertSame([$this->userId(self::SECOND)], DB::table('telegram_links')->where('chat_id', 555)->pluck('user_id')->map('intval')->all());
+
+        $this->loginAs(self::USER)->getJson('/api/v1/cabinet/telegram?lang=ru')->assertJson(['telegram' => ['linked' => false]]);
+        $this->loginAs(self::SECOND)->getJson('/api/v1/cabinet/telegram?lang=ru')->assertJson(['telegram' => ['linked' => true]]);
+    }
+
     public function test_profile_shows_the_connected_account()
     {
         $this->createUser(self::USER);
