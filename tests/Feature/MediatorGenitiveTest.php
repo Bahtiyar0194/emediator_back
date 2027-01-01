@@ -72,4 +72,17 @@ class MediatorGenitiveTest extends DatabaseTestCase
         $html = app(AgreementService::class)->create_agreement_preview($parties, $mediator->user_id, 'ru', 'agreement');
         $this->assertStringContainsString('Медиаторова Бауржана Аскаровича', $html);
     }
+
+    public function test_kazakh_header_uses_genitive_suffix()
+    {
+        $mediator = $this->createMediator();
+        $parties = [$this->party(self::SECOND, '+7 (702) 444-55-66')];
+
+        $html = app(AgreementService::class)->create_agreement_preview($parties, $mediator->user_id, 'kk', 'agreement');
+        $text = preg_replace('/\s+/u', ' ', strip_tags($html));
+        $name = \App\Support\KazakhNames::genitive($mediator->last_name, $mediator->first_name, $mediator->given_name);
+
+        $this->assertMatchesRegularExpression('/(ның|нің|дың|дің|тың|тің)$/u', $name);
+        $this->assertStringContainsString("кәсіби медиаторы $name қатысуымен", $text);
+    }
 }

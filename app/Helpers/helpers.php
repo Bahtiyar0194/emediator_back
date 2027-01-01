@@ -371,6 +371,14 @@ if (!function_exists('mediatorGenitive')) {
     }
 }
 
+// ФИО медиатора в ілік септік для казахской шапки: «… Қасымұлының қатысуымен»
+if (!function_exists('mediatorGenitiveKk')) {
+    function mediatorGenitiveKk($party): string
+    {
+        return \App\Support\KazakhNames::genitive($party->last_name ?? null, $party->first_name ?? null, $party->given_name ?? null);
+    }
+}
+
 /*
  * Название объединения медиатора после слов «общественного объединения» / «қоғамдық бірлестігінің».
  * Если оно само начинается с «Общественное объединение» (ОО, Қоғамдық бірлестік, ҚБ), эти слова убираем,
