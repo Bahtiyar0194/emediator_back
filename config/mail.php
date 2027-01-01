@@ -91,6 +91,10 @@ return [
     |
     */
 
+    // Уведомления на почту: очередь медиатора подписать, договор присоединения, начисление подписей.
+    // Выключено, пока почта не настроена; человек выключает письма в профиле
+    'notifications' => (bool) env('MAIL_NOTIFICATIONS', false),
+
     'from' => [
         'address' => env('MAIL_FROM_ADDRESS', 'hello@example.com'),
         'name' => env('MAIL_FROM_NAME', 'Example'),

@@ -144,9 +144,35 @@ class AgreementTest extends DatabaseTestCase
         $this->assertSame(1, DB::table('mediation_contract_parties')->whereNotNull('sigex_sign_id')->count());
     }
 
+    public function test_mediator_email_can_be_turned_off()
+    {
+        Mail::fake();
+        config(['mail.notifications' => false]);
+        $uuid = $this->create();
+
+        $this->sign($uuid, 'contract', self::USER)->assertOk();
+        $this->sign($uuid, 'contract', self::SECOND)->assertOk();
+
+        Mail::assertNothingSent();
+        $this->assertSame(0, DB::table('mediator_notifications')->count());
+    }
+
+    public function test_mediator_turns_email_off_in_profile()
+    {
+        Mail::fake();
+        config(['mail.notifications' => true]);
+        $uuid = $this->create();
+
+        $this->loginAs(self::MEDIATOR)->postJson('/api/v1/cabinet/email_notifications', ['enabled' => false])->assertOk();
+        $this->sign($uuid, 'contract', self::USER)->assertOk();
+        $this->sign($uuid, 'contract', self::SECOND)->assertOk();
+        Mail::assertNothingSent();
+    }
+
     public function test_full_signing_cycle()
     {
         Mail::fake();
+        config(['mail.notifications' => true]);
         $uuid = $this->create();
         $contract = $this->contract($uuid);
         $letters = 0;

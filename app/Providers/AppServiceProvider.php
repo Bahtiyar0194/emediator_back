@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Services\EmailNotifier;
 use App\Services\ErrorAlerts;
 use App\Services\RealtimeNotifier;
 use App\Services\TelegramNotifier;
@@ -19,6 +20,7 @@ class AppServiceProvider extends ServiceProvider
         $this->app->singleton(ErrorAlerts::class);
         $this->app->singleton(TelegramNotifier::class);
         $this->app->singleton(RealtimeNotifier::class);
+        $this->app->singleton(EmailNotifier::class);
     }
 
     /**
@@ -39,6 +41,10 @@ class AppServiceProvider extends ServiceProvider
         });
 
         // Сигнал колокольчику через Reverb — после ответа
+        $this->app->terminating(function () {
+            $this->app->make(EmailNotifier::class)->flush();
+        });
+
         $this->app->terminating(function () {
             $this->app->make(RealtimeNotifier::class)->flush();
         });

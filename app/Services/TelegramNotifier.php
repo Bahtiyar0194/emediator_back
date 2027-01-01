@@ -329,6 +329,27 @@ class TelegramNotifier
     // [текст, адрес на сайте] или null — уведомление уже неактуально
     private function message(array $row, string $lang): ?array
     {
+        $content = $this->content($row, $lang);
+
+        if (!$content) {
+            return null;
+        }
+
+        $lines = [(self::ICONS[$row['type']] ?? '🔔') . ' ' . $content['title']];
+
+        if ($content['text'] !== null) {
+            $lines[] = $content['text'];
+        }
+
+        return [implode("\n", $lines), $content['url']];
+    }
+
+    /**
+     * Заголовок, текст (или null) и адрес на сайте для уведомления; null — уже неактуально.
+     * Те же тексты уходят и в письма (EmailNotifier)
+     */
+    public function content(array $row, string $lang): ?array
+    {
         $type = $row['type'];
 
         if (!$this->group($type)) {
@@ -362,14 +383,13 @@ class TelegramNotifier
             $params['due'] = \Carbon\Carbon::parse($notice['due'])->format('d.m.Y');
         }
 
-        $lines = [(self::ICONS[$type] ?? '🔔') . ' ' . __("telegram.types.$type.title", [], $lang)];
         $text = __("telegram.types.$type.text", $params, $lang);
 
-        if ($text !== "telegram.types.$type.text" && $text !== '') {
-            $lines[] = $text;
-        }
-
-        return [implode("\n", $lines), $this->url($type, $uuid ?? null)];
+        return [
+            'title' => __("telegram.types.$type.title", [], $lang),
+            'text' => $text !== "telegram.types.$type.text" && $text !== '' ? $text : null,
+            'url' => $this->url($type, $uuid ?? null),
+        ];
     }
 
     private function url(string $type, ?string $uuid): string

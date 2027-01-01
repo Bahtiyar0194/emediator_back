@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Language;
 use App\Models\User;
+use App\Services\EmailNotifier;
 use App\Services\ErrorAlerts;
 use App\Services\UserNotifier;
 use App\Services\TelegramNotifier;
@@ -61,6 +62,8 @@ class CabinetController extends Controller
             'catalog' => app(MediatorCatalog::class)->forProfile($user),
             // Завершить деятельность (пункт 10.2): null — кнопки нет; иначе незавершённые документы
             'leave' => app(MediatorLeaving::class)->forProfile($user, $this->language($request)),
+            // Уведомления на почту: null — письма на сервере выключены
+            'email_notifications' => $this->emailNotificationsBlock($user, $data),
             // Уведомления в Telegram: null — бот на сервере не настроен
             'telegram' => app(TelegramNotifier::class)->forProfile($user, $request->lang === 'kk' ? 'kk' : 'ru'),
             'has_certificate' => (bool) $this->applications->currentCertificate($user->user_id),
@@ -179,6 +182,30 @@ class CabinetController extends Controller
         }
 
         return response()->json(['catalog' => $catalog->forProfile($user->fresh())], 200);
+    }
+
+    // Включить или выключить уведомления на почту
+    public function emailNotifications(Request $request)
+    {
+        $this->language($request);
+
+        $validator = Validator::make($request->all(), ['enabled' => 'required|boolean']);
+
+        if ($validator->fails()) {
+            return response()->json($validator->errors(), 422);
+        }
+
+        $user = auth()->user();
+        $data = $user->data ? json_decode(Crypt::decryptString($user->data)) : null;
+
+        if (!$this->emailNotificationsBlock($user, $data)) {
+            return response()->json(['message' => __('mediator.email_notifications_unavailable')], 422);
+        }
+
+        $user->email_notifications = $request->boolean('enabled');
+        $user->save();
+
+        return response()->json(['email_notifications' => $this->emailNotificationsBlock($user, $data)], 200);
     }
 
     /**
@@ -318,6 +345,23 @@ class CabinetController extends Controller
     /* ---------- Вспомогательное ---------- */
 
     // ['value' => что пойдёт в документ, 'auto' => по правилам, 'custom' => исправлено медиатором] или null
+    /**
+     * Блок «Уведомления на почту», когда письма включены на сервере. types — о чём пишем:
+     * медиатору — очередь подписать и договор присоединения, всем — начисление подписей
+     */
+    private function emailNotificationsBlock(User $user, $data): ?array
+    {
+        if (!EmailNotifier::enabled()) {
+            return null;
+        }
+
+        return [
+            'enabled' => (bool) ($user->email_notifications ?? true),
+            'email' => $data->email ?? null,
+            'types' => $this->applications->mediator($user) ? ['turn', 'contract', 'signatures'] : ['signatures'],
+        ];
+    }
+
     private function genitiveBlock(User $user): ?array
     {
         if (!$user->hasRole('mediator')) {

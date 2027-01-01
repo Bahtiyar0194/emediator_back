@@ -5,7 +5,6 @@ namespace App\Services;
 use App\Mail\MediatorSignTurn;
 use App\Models\Agreement;
 use App\Models\MediationContract;
-use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
@@ -17,6 +16,9 @@ use Illuminate\Support\Facades\Mail;
  * Письмо уходит один раз на документ; через сутки — одно напоминание
  * (команда notifications:mediator-reminders). Сбой почты не мешает подписанию:
  * ошибка пишется в лог.
+ *
+ * Письма включаются настройкой mail.notifications (MAIL_NOTIFICATIONS), медиатор выключает их в профиле;
+ * выключены — ничего не отправляется и не копится, после включения старые письма не уйдут.
  */
 class MediatorNotifier
 {
@@ -28,6 +30,10 @@ class MediatorNotifier
      */
     public function notifyIfMediatorTurn(Agreement $agreement, string $type): void
     {
+        if (!EmailNotifier::enabled()) {
+            return;
+        }
+
         try {
             $context = $this->context($agreement, $type);
 
@@ -58,6 +64,13 @@ class MediatorNotifier
     // Напоминания: письмо ушло больше суток назад, медиатор всё ещё не подписал
     public function sendReminders(): int
     {
+        // Почта выключена — закрываем ожидающие напоминания, чтобы после включения они не ушли разом
+        if (!EmailNotifier::enabled()) {
+            DB::table('mediator_notifications')->whereNull('reminded_at')->update(['reminded_at' => now(), 'updated_at' => now()]);
+
+            return 0;
+        }
+
         $rows = DB::table('mediator_notifications')
             ->whereNull('reminded_at')
             ->where('sent_at', '<=', now()->subHours(self::REMIND_AFTER_HOURS))
@@ -145,20 +158,13 @@ class MediatorNotifier
 
     private function send(Agreement $agreement, string $type, array $context, bool $reminder): void
     {
-        $user = DB::table('users')->where('user_id', $context['signer_id'])->first();
+        $recipient = EmailNotifier::recipient($context['signer_id']);
 
-        if (!$user || !$user->data) {
+        if (!$recipient) {
             return;
         }
 
-        $data = json_decode(Crypt::decryptString($user->data));
-        $email = $data->email ?? null;
-
-        if (!$email || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
-            return;
-        }
-
-        $locale = DB::table('languages')->where('lang_id', $user->lang_id)->value('lang_tag') === 'kk' ? 'kk' : 'ru';
+        $locale = $recipient['locale'];
         $langId = $locale === 'kk' ? 1 : 2;
 
         $title = $type === 'contract'
@@ -169,10 +175,10 @@ class MediatorNotifier
         $noSignatures = $type === 'agreement'
             && app(SignatureBalance::class)->blocksMediatorSigning($context['signer_id'], $agreement);
 
-        Mail::to($email)->send(new MediatorSignTurn([
+        Mail::to($recipient['email'])->send(new MediatorSignTurn([
             'locale' => $locale,
             'reminder' => $reminder,
-            'name' => trim(($user->first_name ?? '') . ' ' . ($user->given_name ?? '')),
+            'name' => $recipient['name'],
             'title' => $title,
             'created_at' => $agreement->created_at ? $agreement->created_at->format('d.m.Y') : null,
             'url' => rtrim((string) config('app.frontend_url'), '/') . '/dashboard?open=' . $agreement->uuid,

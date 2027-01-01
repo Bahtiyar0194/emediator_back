@@ -225,6 +225,7 @@ class UserNotifier
         if ($rows) {
             DB::table('user_notifications')->insert($rows);
             app(TelegramNotifier::class)->queue($rows);
+            app(EmailNotifier::class)->queue($rows);
             app(RealtimeNotifier::class)->notify(array_column($rows, 'user_id'));
         }
     }

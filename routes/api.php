@@ -177,6 +177,7 @@ Route::group([
         Route::post('/application/withdraw', [CabinetController::class, 'withdraw']);
         Route::get('/certificate', [CabinetController::class, 'certificate']);
         Route::post('/catalog', [CabinetController::class, 'catalog'])->middleware('throttle:20,1');
+        Route::post('/email_notifications', [CabinetController::class, 'emailNotifications'])->middleware('throttle:20,1');
         Route::post('/name_genitive', [CabinetController::class, 'nameGenitive'])->middleware('throttle:20,1');
         Route::post('/leave', [CabinetController::class, 'leave'])->middleware('throttle:5,1');
         Route::post('/avatar', [CabinetController::class, 'uploadAvatar'])->middleware('throttle:10,1');
